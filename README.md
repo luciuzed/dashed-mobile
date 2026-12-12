@@ -1,6 +1,6 @@
 # Dashed Mobile
 
-The dashboard shows the local date and time. Install stable Rust and run these commands from the project root.
+The dashboard shows the local date and time. Start a focus session, pause it and resume it after reloading the page. Install stable Rust and run these commands from the project root.
 
 ```sh
 rustup target add wasm32-unknown-unknown

@@ -1,4 +1,10 @@
 mod clock;
+mod focus;
+mod icons;
+
+use crate::api;
+use focus::FocusTimer;
+use icons::icon;
 
 use chrono::{DateTime, Local, Timelike};
 use clock::Clock;
@@ -13,7 +19,7 @@ fn use_current_minute() -> DateTime<Local> {
     use_effect_with((), move |_| {
         let tick = move || current.set(current_minute());
         let wake = tick.clone();
-        let window = web_sys::window().expect("the Dashed window");
+        let window = api::window();
         let focus = EventListener::new(&window, "focus", move |_| wake());
         let timer = Interval::new(1_000, tick);
         move || drop((focus, timer))
@@ -34,6 +40,12 @@ pub fn app() -> Html {
             <main class="board-frame" aria-label="Dashboard">
                 <section class="widget widget-clock" aria-label="Clock">
                     <div class="widget-body"><Clock {now} /></div>
+                </section>
+                <section class="widget widget-focus" aria-label="Focus timer">
+                    <div class="widget-header">
+                        <div class="widget-label">{icon("timer")}<h2>{"Focus timer"}</h2></div>
+                    </div>
+                    <div class="widget-body"><FocusTimer /></div>
                 </section>
             </main>
         </div>

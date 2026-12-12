@@ -91,6 +91,8 @@ dependencies = [
  "gloo-events",
  "gloo-timers",
  "js-sys",
+ "serde",
+ "serde-wasm-bindgen",
  "wasm-bindgen",
  "web-sys",
  "yew",

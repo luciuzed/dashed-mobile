@@ -1,0 +1,11 @@
+[build]
+target = "index.html"
+dist = "dist"
+public_url = "./"
+
+[watch]
+watch = ["assets", "src", "index.html", "style.css", "Cargo.toml"]
+
+[serve]
+port = 1420
+open = false

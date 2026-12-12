@@ -1,4 +1,6 @@
+mod calendar;
 mod clock;
+use calendar::AgendaView;
 mod focus;
 mod icons;
 
@@ -46,6 +48,12 @@ pub fn app() -> Html {
                         <div class="widget-label">{icon("timer")}<h2>{"Focus timer"}</h2></div>
                     </div>
                     <div class="widget-body"><FocusTimer /></div>
+                </section>
+                <section class="widget widget-calendar" aria-label="Calendar">
+                    <div class="widget-header">
+                        <div class="widget-label">{icon("calendar")}<h2>{"Calendar"}</h2></div>
+                    </div>
+                    <div class="widget-body"><AgendaView {now} /></div>
                 </section>
             </main>
         </div>

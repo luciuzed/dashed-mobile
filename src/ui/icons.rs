@@ -3,6 +3,20 @@ use yew::prelude::*;
 
 pub(crate) fn icon(name: &str) -> Html {
     let body = match name {
+        "calendar" => html! { <>
+            <path d="M8 2v3" />
+            <path d="M16 2v3" />
+            <rect x="3" y="3" width="18" height="18" rx="2" />
+            <path d="M3 9h18" />
+            <path d="M8 13h.01" />
+            <path d="M12 13h.01" />
+            <path d="M16 13h.01" />
+            <path d="M8 17h.01" />
+            <path d="M12 17h.01" />
+            <path d="M16 17h.01" />
+        </> },
+        "left" => html! { <path d="m15 18-6-6 6-6" /> },
+        "right" => html! { <path d="m9 18 6-6-6-6" /> },
         "timer" => html! { <>
             <path d="M10 2h4M12 14l3-3" />
             <circle cx="12" cy="14" r="8" />

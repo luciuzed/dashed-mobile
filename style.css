@@ -82,7 +82,7 @@ body { overflow: hidden; }
   overflow: hidden auto; overscroll-behavior: contain; scrollbar-gutter: stable;
 }
 .widget {
-  height: 166px; max-width: 440px; min-width: 0; display: flex; flex-direction: column;
+  height: 166px; min-width: 0; display: flex; flex-direction: column;
   background: var(--surface); border: 1px solid var(--panel-line); border-radius: 9px;
   overflow: hidden;
 }
@@ -182,9 +182,34 @@ a { color: inherit; }
 }
 
 .numeric { font-family: var(--numbers); font-variant-numeric: tabular-nums; }
-.widget-focus { margin-block: 16px 24px; height: 200px; }
+.widget-focus { height: 200px; }
 button { touch-action: manipulation; }
 @media (pointer: coarse) {
   .focus-controls .button, .focus-controls select { min-height: 42px; }
   .focus-controls .icon-button { width: 44px; height: 42px; }
+}
+
+.calendar-body { flex: 1; min-height: 0; overflow: auto; padding: 8px 12px 12px; }
+.calendar-month-bar { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+.calendar-month-bar h3 { margin: 0; font-size: 14px; font-weight: 650; text-align: center; }
+.calendar-month-bar .icon-button { width: 44px; height: 44px; }
+.calendar-month { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: center; }
+.calendar-month th, .calendar-month td { padding: 0; }
+.calendar-month th { height: 18px; color: var(--muted); font-size: 11px; font-weight: 600; }
+.calendar-month td { height: 25px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.calendar-month time {
+  position: relative; display: inline-grid; place-items: center; width: 27px; height: 24px; border-radius: 6px;
+}
+.calendar-month time[aria-current="date"] { background: var(--fill); box-shadow: inset 0 0 0 1px var(--panel-line); font-weight: 700; }
+
+.widget-calendar { height: 330px; }
+.board-frame {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  padding-bottom: 24px;
+}
+@media (min-width: 746px) {
+  .board-frame { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .widget-calendar { grid-column: 2; grid-row: 1 / span 2; height: 382px; }
 }

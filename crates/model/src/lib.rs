@@ -167,6 +167,14 @@ impl Preferences {
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct Task {
+    pub id: i64,
+    pub title: String,
+    pub done: bool,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct Dashboard {
+    pub tasks: Vec<Task>,
     pub preferences: Preferences,
 }

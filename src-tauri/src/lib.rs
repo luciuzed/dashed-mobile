@@ -1,6 +1,6 @@
 mod store;
 
-use dashed_model::{Dashboard, Fault, Preferences, Reply};
+use dashed_model::{Dashboard, Fault, Preferences, Reply, Task};
 use store::Store;
 use tauri::{AppHandle, Manager};
 
@@ -15,6 +15,7 @@ async fn dashboard(app: AppHandle) -> Reply<Dashboard> {
     work(move || {
         let store = app.state::<Store>();
         Ok(Dashboard {
+            tasks: store.tasks()?,
             preferences: store.preferences()?,
         })
     })
@@ -24,6 +25,17 @@ async fn dashboard(app: AppHandle) -> Reply<Dashboard> {
 #[tauri::command]
 async fn preferences(app: AppHandle, value: Preferences) -> Reply<Preferences> {
     work(move || app.state::<Store>().set_preferences(value)).await
+}
+
+#[tauri::command]
+async fn change_task(
+    app: AppHandle,
+    id: Option<i64>,
+    title: Option<String>,
+    done: Option<bool>,
+    remove: bool,
+) -> Reply<Vec<Task>> {
+    work(move || app.state::<Store>().change_task(id, title, done, remove)).await
 }
 
 pub fn run() {
@@ -37,7 +49,11 @@ pub fn run() {
             app.manage(Store::new(directory.join("dashboard.sqlite3")));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![dashboard, preferences])
+        .invoke_handler(tauri::generate_handler![
+            dashboard,
+            preferences,
+            change_task
+        ])
         .run(tauri::generate_context!())
         .expect("Could not start Dashed Mobile");
 }

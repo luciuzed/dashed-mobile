@@ -1,5 +1,5 @@
-use dashed_model::{Fault, Preferences, Reply};
-use rusqlite::{Connection, OptionalExtension};
+use dashed_model::{Fault, Preferences, Reply, Task};
+use rusqlite::{Connection, OptionalExtension, params};
 use std::{
     path::{Path, PathBuf},
     sync::Mutex,
@@ -74,6 +74,41 @@ impl Store {
         operation(connection.insert(db))
     }
 
+    pub fn tasks(&self) -> Reply<Vec<Task>> {
+        self.access(read_tasks)
+    }
+
+    pub fn change_task(
+        &self,
+        id: Option<i64>,
+        title: Option<String>,
+        done: Option<bool>,
+        remove: bool,
+    ) -> Reply<Vec<Task>> {
+        let title = title.map(validate_task_title).transpose()?;
+        self.access(|db| {
+            let changed = match (id, title, done, remove) {
+                (None, Some(title), None, false) => {
+                    db.execute("INSERT INTO tasks (title) VALUES (?)", [title])
+                }
+                (Some(id), Some(title), None, false) => db.execute(
+                    "UPDATE tasks SET title = ? WHERE id = ?",
+                    params![title, id],
+                ),
+                (Some(id), None, Some(done), false) => {
+                    db.execute("UPDATE tasks SET done = ? WHERE id = ?", params![done, id])
+                }
+                (Some(id), None, None, true) => db.execute("DELETE FROM tasks WHERE id = ?", [id]),
+                _ => return Err(Fault::new("Choose a valid task action.")),
+            }
+            .map_err(db_error)?;
+            if changed == 0 {
+                return Err(Fault::new("This task no longer exists."));
+            }
+            read_tasks(db)
+        })
+    }
+
     pub fn preferences(&self) -> Reply<Preferences> {
         self.access(|db| read_json(db, "SELECT body FROM preferences WHERE id = 1"))
     }
@@ -85,6 +120,32 @@ impl Store {
         self.access(|db| write_json(db, sql, &prefs))?;
         Ok(prefs)
     }
+}
+
+fn validate_task_title(title: String) -> Reply<String> {
+    const MAX_TITLE_BYTES: usize = 1_000;
+    let title = title.trim();
+    if title.is_empty() || title.len() > MAX_TITLE_BYTES || title.contains(['\r', '\n', '\0']) {
+        return Err(Fault::new("Enter one line of text up to 1,000 bytes."));
+    }
+    Ok(title.to_owned())
+}
+
+fn read_tasks(db: &Connection) -> Reply<Vec<Task>> {
+    let mut query = db
+        .prepare("SELECT id, title, done FROM tasks ORDER BY id DESC")
+        .map_err(db_error)?;
+    query
+        .query_map([], |row| {
+            Ok(Task {
+                id: row.get(0)?,
+                title: row.get(1)?,
+                done: row.get(2)?,
+            })
+        })
+        .map_err(db_error)?
+        .collect::<Result<_, _>>()
+        .map_err(db_error)
 }
 
 fn read_json<T: Default + serde::de::DeserializeOwned>(db: &Connection, sql: &str) -> Reply<T> {
@@ -142,5 +203,83 @@ mod tests {
             .query_row("PRAGMA user_version", [], |row| row.get(0))
             .unwrap();
         assert_eq!(version, 2);
+    }
+
+    #[test]
+    fn renaming_a_completed_task_preserves_its_status() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("dashboard.sqlite3");
+        let store = Store::new(path.clone());
+        let added = store
+            .change_task(None, Some("  Pack  ".into()), None, false)
+            .unwrap();
+        assert_eq!(added[0].title, "Pack");
+        let id = added[0].id;
+
+        store
+            .change_task(Some(id), None, Some(true), false)
+            .unwrap();
+        store
+            .change_task(Some(id), Some("Pack bag".into()), None, false)
+            .unwrap();
+        drop(store);
+
+        let reopened = Store::new(path);
+        let tasks = reopened.tasks().unwrap();
+        assert_eq!(tasks[0].id, id);
+        assert_eq!(tasks[0].title, "Pack bag");
+        assert!(tasks[0].done);
+    }
+
+    #[test]
+    fn removing_a_task_is_permanent() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("dashboard.sqlite3");
+        let store = Store::new(path.clone());
+        let added = store
+            .change_task(None, Some("Call Sam".into()), None, false)
+            .unwrap();
+        let id = added[0].id;
+
+        store.change_task(Some(id), None, None, true).unwrap();
+        drop(store);
+
+        let reopened = Store::new(path);
+        assert!(reopened.tasks().unwrap().is_empty());
+        assert!(
+            reopened
+                .change_task(Some(id), None, Some(true), false)
+                .is_err()
+        );
+    }
+
+    #[test]
+    fn the_task_limit_counts_utf8_bytes_after_trimming() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::new(folder.path().join("dashboard.sqlite3"));
+        let title = "é".repeat(500);
+
+        let padded = format!(" {title} ");
+        let tasks = store.change_task(None, Some(padded), None, false).unwrap();
+        assert_eq!(tasks[0].title, title);
+
+        let too_long = format!("{title}x");
+        assert!(
+            store
+                .change_task(Some(tasks[0].id), Some(too_long), None, false)
+                .is_err()
+        );
+        assert_eq!(store.tasks().unwrap()[0].title, title);
+    }
+
+    #[test]
+    fn titles_must_fit_on_one_line_and_within_one_thousand_bytes() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::new(folder.path().join("dashboard.sqlite3"));
+        for title in ["  ".into(), "A\nB".into(), "A\0B".into(), "é".repeat(501)] {
+            let result = store.change_task(None, Some(title), None, false);
+            assert!(result.is_err());
+        }
+        assert!(store.tasks().unwrap().is_empty());
     }
 }

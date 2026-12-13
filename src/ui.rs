@@ -3,6 +3,7 @@ mod clock;
 mod focus;
 mod icons;
 mod settings;
+mod tasks;
 
 use crate::api;
 use calendar::AgendaView;
@@ -15,6 +16,7 @@ use gloo_timers::callback::Interval;
 use icons::icon;
 use serde::Serialize;
 use settings::Settings;
+use tasks::Tasks;
 use wasm_bindgen_futures::spawn_local;
 use yew::prelude::*;
 
@@ -222,6 +224,12 @@ fn workspace(props: &WorkspaceProps) -> Html {
                         <div class="widget-label">{icon("timer")}<h2>{"Focus timer"}</h2></div>
                     </div>
                     <div class="widget-body"><FocusTimer /></div>
+                </section>
+                <section class="widget widget-tasks" aria-label="Tasks">
+                    <div class="widget-header">
+                        <div class="widget-label">{icon("tasks")}<h2>{"Tasks"}</h2></div>
+                    </div>
+                    <div class="widget-body"><Tasks initial={props.initial.tasks.clone()} /></div>
                 </section>
                 <section class="widget widget-calendar" aria-label="Calendar">
                     <div class="widget-header">

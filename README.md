@@ -1,6 +1,6 @@
 # Dashed Mobile
 
-The dashboard shows the local time, runs focus sessions and lets you browse the calendar offline. Choose Dark, Light or System in Settings. Preferences stay in a local SQLite database.
+The dashboard shows the local time, runs focus sessions and lets you browse the calendar offline. Choose Dark, Light or System in Settings. Add a task, rename it or check it off. Open Completed to put a task back on your list. Tasks and preferences stay in a local SQLite database.
 
 ## Windows preview
 

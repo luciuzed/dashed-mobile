@@ -254,3 +254,39 @@ button { touch-action: manipulation; }
 @media (pointer: coarse) {
   .header-icon { width: 42px; height: 42px; }
 }
+
+.widget-message { font-size: 12px; margin: 0; overflow-wrap: anywhere; color: var(--subtle); }
+.widget-message[role="alert"] { border-left: 2px solid var(--focus); padding-left: 8px; }
+.tasks-body { display: flex; flex-direction: column; flex: 1; min-height: 0; gap: 10px; padding: 14px 16px 12px; }
+.task-input { display: flex; align-items: stretch; gap: 7px; flex: none; }
+.task-input input, .rename-task input {
+  width: 100%; background: var(--raised); border: 1px solid var(--panel-line); border-radius: 7px;
+  padding: 7px 10px;
+}
+.task-input input { min-height: 35px; }
+.task-input input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
+.add-task { width: 35px; padding: 0; flex: none; }
+.task-list { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: auto; }
+.tasks-empty { margin: 0; padding-block: 9px; color: var(--muted); font-size: 13px; }
+.plain-list { margin: 0; padding: 0; list-style: none; }
+.task-row { display: flex; align-items: center; min-height: 40px; gap: 7px; border-bottom: 1px solid var(--line); }
+.task-title { overflow-wrap: anywhere; flex: 1; padding-block: 7px; }
+.task-row.is-done .task-title { text-decoration: line-through; color: var(--muted); }
+.task-checkbox { accent-color: var(--strong); width: 16px; height: 16px; flex: none; margin: 0 6px 0 2px; }
+.task-action { color: var(--muted); width: 25px; height: 29px; }
+.rename-task { display: flex; gap: 5px; flex: 1; min-width: 0; align-items: center; padding-block: 4px; }
+.completed { flex: none; }
+.completed summary {
+  display: flex; align-items: center; gap: 7px; cursor: pointer;
+  padding-block: 9px 4px; color: var(--subtle); font-size: 12px; font-weight: 600;
+}
+.completed summary::-webkit-details-marker { display: none; }
+.completed:not([open]) summary svg { transform: rotate(-90deg); }
+.completed summary span { margin-left: auto; }
+
+.widget-tasks { height: 304px; }
+@media (pointer: coarse) {
+  .task-checkbox { width: 20px; height: 20px; }
+  .task-action { width: 37px; height: 40px; }
+  .rename-task input, .task-input input { font-size: 16px; }
+}

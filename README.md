@@ -1,13 +1,25 @@
 # Dashed Mobile
 
-The dashboard shows the local date and time. Browse the calendar offline with the month buttons. Start a focus session, pause it and resume it after reloading the page. Install stable Rust and run these commands from the project root.
+The dashboard shows the local time, runs focus sessions and lets you browse the calendar offline. Choose Dark, Light or System in Settings. Preferences stay in a local SQLite database.
 
-```sh
+## Windows preview
+
+Install stable Rust, the MSVC C++ tools, a Windows SDK and WebView2. From the project root, run
+
+```powershell
 rustup target add wasm32-unknown-unknown
 cargo install trunk --locked
-trunk serve
+cargo install tauri-cli --version "^2" --locked
+cargo tauri dev
 ```
 
-Open [localhost:1420](http://localhost:1420). To build the interface in `dist`, run `trunk build --release --locked`.
+Set `DASHED_DEV_DATA_DIR` to an empty directory in your shell to try the desktop debug build with a separate database. The webview keeps the timer in local storage. The app needs the Tauri host to open its database.
+
+Run the checks from the same directory.
+
+```sh
+cargo test --workspace --locked
+trunk build --release --locked
+```
 
 [Third-party notices](assets/third-party-notices.txt)

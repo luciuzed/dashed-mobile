@@ -1,0 +1,172 @@
+use serde::{Deserialize, Serialize};
+use std::sync::Arc;
+
+pub const MAX_IMAGES: usize = 16;
+pub const MAX_IMAGE_SIZE: usize = 4 * 1024 * 1024;
+
+#[derive(Debug, Deserialize, Serialize)]
+pub struct Fault {
+    pub message: String,
+}
+
+impl Fault {
+    pub fn new(message: impl Into<String>) -> Self {
+        Self {
+            message: message.into(),
+        }
+    }
+}
+
+pub type Reply<T> = Result<T, Fault>;
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Theme {
+    System,
+    Light,
+    #[default]
+    Dark,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Widget {
+    Clock,
+    Media,
+    Tasks,
+    Note,
+    Calendar,
+    Focus,
+    Stats,
+    Image(u8),
+}
+
+impl Widget {
+    pub const DEFAULT: [Self; 7] = [
+        Self::Clock,
+        Self::Focus,
+        Self::Media,
+        Self::Stats,
+        Self::Tasks,
+        Self::Note,
+        Self::Calendar,
+    ];
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::Clock => "clock",
+            Self::Media => "media",
+            Self::Tasks => "tasks",
+            Self::Note => "note",
+            Self::Calendar => "calendar",
+            Self::Focus => "focus",
+            Self::Stats => "stats",
+            Self::Image(_) => "image",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Clock => "Clock",
+            Self::Media => "Now Playing",
+            Self::Tasks => "Tasks",
+            Self::Note => "Notepad",
+            Self::Calendar => "Calendar",
+            Self::Focus => "Focus timer",
+            Self::Stats => "System stats",
+            Self::Image(_) => "Image",
+        }
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct WidgetRect {
+    pub widget: Widget,
+    pub x: f64,
+    pub y: f64,
+    pub width: f64,
+    pub height: f64,
+    pub z: usize,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image: Option<WidgetImage>,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct WidgetImage {
+    pub name: String,
+    pub source: Arc<str>,
+    pub cropped: bool,
+}
+
+impl WidgetImage {
+    fn valid(&self) -> bool {
+        if self.name.trim().is_empty()
+            || self.name.len() > 1024
+            || self.source.len() > MAX_IMAGE_SIZE
+        {
+            return false;
+        }
+        const FORMATS: [(&str, &str); 3] = [
+            ("data:image/webp;base64,", "UklGR"),
+            ("data:image/png;base64,", "iVBORw0KGgo"),
+            ("data:image/jpeg;base64,", "/9j/"),
+        ];
+        for (prefix, signature) in FORMATS {
+            if let Some(data) = self.source.strip_prefix(prefix) {
+                return data.starts_with(signature)
+                    && data
+                        .bytes()
+                        .all(|byte| byte.is_ascii_alphanumeric() || b"+/=".contains(&byte));
+            }
+        }
+        false
+    }
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct Preferences {
+    pub theme: Theme,
+    pub layout: Vec<WidgetRect>,
+    pub calendar_enabled: bool,
+    pub calendar_ids: Option<Vec<String>>,
+}
+
+impl WidgetRect {
+    fn is_valid(&self) -> bool {
+        let (min_width, min_height) = match (self.widget, &self.image) {
+            (Widget::Image(id), Some(image)) if usize::from(id) < MAX_IMAGES && image.valid() => {
+                (84.0, 72.0)
+            }
+            (Widget::Image(_), _) | (_, Some(_)) => return false,
+            _ => (132.0, 96.0),
+        };
+        (1..=Widget::DEFAULT.len() + MAX_IMAGES).contains(&self.z)
+            && (0.0..=12_000.0).contains(&self.x)
+            && (0.0..=12_000.0).contains(&self.y)
+            && (min_width..=4_000.0).contains(&self.width)
+            && (min_height..=4_000.0).contains(&self.height)
+    }
+}
+
+impl Preferences {
+    pub fn validate_layout(&self) -> Reply<()> {
+        let mut widgets = Vec::new();
+        let mut layers = Vec::new();
+        for rect in &self.layout {
+            if widgets.contains(&rect.widget) || layers.contains(&rect.z) || !rect.is_valid() {
+                return Err(Fault::new(
+                    "The arrangement contains invalid widget positions.",
+                ));
+            }
+            widgets.push(rect.widget);
+            layers.push(rect.z);
+        }
+        Ok(())
+    }
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct Dashboard {
+    pub preferences: Preferences,
+}

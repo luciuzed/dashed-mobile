@@ -1,6 +1,12 @@
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
+pub const MAX_NOTE_BYTES: usize = 2 * 1024 * 1024;
+
+pub fn valid_note_text(text: &str) -> bool {
+    text.len() <= MAX_NOTE_BYTES && !text.contains('\0')
+}
+
 pub const MAX_IMAGES: usize = 16;
 pub const MAX_IMAGE_SIZE: usize = 4 * 1024 * 1024;
 
@@ -173,8 +179,17 @@ pub struct Task {
     pub done: bool,
 }
 
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct Note {
+    pub text: String,
+    pub name: Option<String>,
+    pub dirty: bool,
+    pub revision: u64,
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct Dashboard {
     pub tasks: Vec<Task>,
+    pub note: Note,
     pub preferences: Preferences,
 }

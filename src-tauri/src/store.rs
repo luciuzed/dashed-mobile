@@ -1,4 +1,5 @@
-use dashed_model::{Fault, Preferences, Reply, Task};
+use crate::document::{StoredNote, check_text};
+use dashed_model::{Fault, Note, Preferences, Reply, Task};
 use rusqlite::{Connection, OptionalExtension, params};
 use std::{
     path::{Path, PathBuf},
@@ -120,6 +121,34 @@ impl Store {
         self.access(|db| write_json(db, sql, &prefs))?;
         Ok(prefs)
     }
+
+    pub fn note(&self) -> Reply<StoredNote> {
+        self.access(read_note)
+    }
+
+    pub fn save_draft(&self, text: String, revision: u64) -> Reply<Note> {
+        check_text(&text)?;
+        self.access(|db| {
+            let mut draft = read_note(db)?;
+            // A delayed autosave can arrive after the editor flushed the same change.
+            if revision == draft.note.revision && text == draft.note.text {
+                return Ok(draft.note);
+            }
+            if revision <= draft.note.revision {
+                return Err(stale_note());
+            }
+
+            draft.note.dirty |= draft.note.text != text;
+            draft.note.text = text;
+            draft.note.revision = revision;
+            put_note(db, &draft)?;
+            Ok(draft.note)
+        })
+    }
+}
+
+fn stale_note() -> Fault {
+    Fault::new("The note changed. Try the action again.")
 }
 
 fn validate_task_title(title: String) -> Reply<String> {
@@ -146,6 +175,18 @@ fn read_tasks(db: &Connection) -> Reply<Vec<Task>> {
         .map_err(db_error)?
         .collect::<Result<_, _>>()
         .map_err(db_error)
+}
+
+fn read_note(db: &Connection) -> Reply<StoredNote> {
+    read_json(db, "SELECT body FROM note_draft WHERE id = 1")
+}
+
+fn put_note(db: &Connection, draft: &StoredNote) -> Reply<()> {
+    write_json(
+        db,
+        "INSERT INTO note_draft VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET body = excluded.body",
+        draft,
+    )
 }
 
 fn read_json<T: Default + serde::de::DeserializeOwned>(db: &Connection, sql: &str) -> Reply<T> {
@@ -281,5 +322,50 @@ mod tests {
             assert!(result.is_err());
         }
         assert!(store.tasks().unwrap().is_empty());
+    }
+
+    #[test]
+    fn retrying_the_same_draft_revision_does_not_advance_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::new(folder.path().join("dashboard.sqlite3"));
+        store.save_draft("Board at pier 6".into(), 4).unwrap();
+
+        let retry = store.save_draft("Board at pier 6".into(), 4).unwrap();
+
+        assert_eq!(retry.revision, 4);
+        assert!(retry.dirty);
+        assert_eq!(store.note().unwrap().note.text, "Board at pier 6");
+    }
+
+    #[test]
+    fn a_late_save_cannot_replace_a_newer_draft() {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("dashboard.sqlite3");
+        let store = Store::new(path.clone());
+        store.save_draft("Current".into(), 4).unwrap();
+
+        assert!(store.save_draft("Old".into(), 3).is_err());
+        assert!(store.save_draft("Different".into(), 4).is_err());
+        drop(store);
+
+        let reopened = Store::new(path);
+        let saved = reopened.note().unwrap().note;
+        assert_eq!(saved.text, "Current");
+        assert_eq!(saved.revision, 4);
+        assert!(saved.dirty);
+    }
+
+    #[test]
+    fn rejects_binary_and_oversize_drafts_without_replacing_the_text() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::new(folder.path().join("dashboard.sqlite3"));
+        store.save_draft("Original".into(), 1).unwrap();
+
+        assert!(store.save_draft("A\0B".into(), 2).is_err());
+        let oversized = "é".repeat(1024 * 1024 + 1);
+        assert!(store.save_draft(oversized, 3).is_err());
+
+        let saved = store.note().unwrap().note;
+        assert_eq!(saved.text, "Original");
     }
 }

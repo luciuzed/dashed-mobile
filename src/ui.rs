@@ -6,6 +6,7 @@ mod settings;
 mod tasks;
 
 use crate::api;
+use crate::note::Notepad;
 use calendar::AgendaView;
 use chrono::{DateTime, Local, Timelike};
 use clock::Clock;
@@ -13,7 +14,7 @@ use dashed_model::{Dashboard, Preferences, Theme};
 use focus::FocusTimer;
 use gloo_events::EventListener;
 use gloo_timers::callback::Interval;
-use icons::icon;
+pub(crate) use icons::icon;
 use serde::Serialize;
 use settings::Settings;
 use tasks::Tasks;
@@ -230,6 +231,12 @@ fn workspace(props: &WorkspaceProps) -> Html {
                         <div class="widget-label">{icon("tasks")}<h2>{"Tasks"}</h2></div>
                     </div>
                     <div class="widget-body"><Tasks initial={props.initial.tasks.clone()} /></div>
+                </section>
+                <section class="widget widget-note" aria-label="Notepad">
+                    <div class="widget-header">
+                        <div class="widget-label">{icon("notes")}<h2>{"Notepad"}</h2></div>
+                    </div>
+                    <div class="widget-body"><Notepad initial={props.initial.note.clone()} /></div>
                 </section>
                 <section class="widget widget-calendar" aria-label="Calendar">
                     <div class="widget-header">

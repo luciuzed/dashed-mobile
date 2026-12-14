@@ -9,6 +9,7 @@ pub(super) struct Props {
     pub save: Callback<Preferences>,
     pub close: Callback<web_sys::Event>,
     pub busy: bool,
+    pub reset: Callback<MouseEvent>,
 }
 
 #[function_component(Settings)]
@@ -56,6 +57,10 @@ pub(super) fn settings(props: &Props) -> Html {
                                 disabled={props.busy} onclick={theme(value)}>{label}</button>
                         })}
                     </div>
+                </section>
+                <section class="settings-row">
+                    <div><h3>{"Arrangement"}</h3><p>{"Restore the default widget positions."}</p></div>
+                    <button class="button secondary" disabled={props.busy} onclick={props.reset.clone()}>{"Reset"}</button>
                 </section>
             </div>
         </dialog>

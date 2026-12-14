@@ -23,3 +23,7 @@ trunk build --release --locked
 ```
 
 [Third-party notices](assets/third-party-notices.txt)
+
+## Arrange the dashboard
+
+Select **Edit layout** to move a widget by its handle. Drag an edge or a corner to resize it. Keyboard users can focus a handle and press the arrow keys. Choose **Done** to keep changes or **Cancel** to discard them. Use **Reset arrangement** for the default layout.

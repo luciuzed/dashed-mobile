@@ -1,4 +1,6 @@
 mod agenda;
+#[cfg(any(target_arch = "wasm32", test))]
+mod layout;
 
 #[cfg(target_arch = "wasm32")]
 mod api;

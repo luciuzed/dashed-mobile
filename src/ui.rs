@@ -1,3 +1,4 @@
+mod board;
 mod calendar;
 mod clock;
 mod focus;
@@ -5,12 +6,13 @@ mod icons;
 mod settings;
 mod tasks;
 
-use crate::api;
 use crate::note::Notepad;
+use crate::{api, layout};
+use board::{Board, Panel, use_board_width};
 use calendar::AgendaView;
 use chrono::{DateTime, Local, Timelike};
 use clock::Clock;
-use dashed_model::{Dashboard, Preferences, Theme};
+use dashed_model::{Dashboard, Preferences, Theme, Widget, WidgetRect};
 use focus::FocusTimer;
 use gloo_events::EventListener;
 use gloo_timers::callback::Interval;
@@ -141,6 +143,9 @@ struct SavePreferences<'a> {
 fn workspace(props: &WorkspaceProps) -> Html {
     let show_settings = use_state(|| false);
 
+    let layout_edit = use_state(|| None::<Vec<WidgetRect>>);
+    let frame = use_node_ref();
+    let width = use_board_width(frame.clone());
     let network = use_online();
     let prefs = use_state(|| props.initial.preferences.clone());
     let theme = use_appearance(prefs.theme);
@@ -148,7 +153,11 @@ fn workspace(props: &WorkspaceProps) -> Html {
     let feedback = use_state(String::new);
     let saving = use_state(|| false);
     let pending = use_mut_ref(|| false);
+    let working = *saving;
+    let show_stats = false;
+    let show_media = false;
     let save = {
+        let layout_edit = layout_edit.clone();
         let (prefs, saving, feedback) = (prefs.clone(), saving.clone(), feedback.clone());
         Callback::from(move |next: Preferences| {
             if pending.replace(true) {
@@ -161,6 +170,7 @@ fn workspace(props: &WorkspaceProps) -> Html {
                 feedback.clone(),
                 pending.clone(),
             );
+            let layout_edit = layout_edit.clone();
             spawn_local(async move {
                 let result = api::call("preferences", &SavePreferences { value: &next }).await;
                 *pending.borrow_mut() = false;
@@ -168,6 +178,7 @@ fn workspace(props: &WorkspaceProps) -> Html {
                 match result {
                     Ok(value) => {
                         prefs.set(value);
+                        layout_edit.set(None);
                         feedback.set(String::new());
                     }
                     Err(fault) => feedback.set(fault.message),
@@ -183,6 +194,50 @@ fn workspace(props: &WorkspaceProps) -> Html {
         let state = show_settings.clone();
         Callback::from(move |_| state.set(false))
     };
+    let edit = {
+        let (state, prefs, save) = (layout_edit.clone(), prefs.clone(), save.clone());
+        Callback::from(move |_| {
+            if let Some(layout) = &*state {
+                let mut value = (*prefs).clone();
+                value.layout = layout.clone();
+                save.emit(value);
+            } else {
+                state.set(Some(prefs.layout.clone()));
+            }
+        })
+    };
+    let stop_editing = {
+        let state = layout_edit.clone();
+        Callback::from(move |_| state.set(None))
+    };
+    let escape = {
+        let state = layout_edit.clone();
+        Callback::from(move |event: KeyboardEvent| {
+            if event.key() == "Escape" && state.is_some() && !working {
+                state.set(None);
+            }
+        })
+    };
+    let reset = {
+        let (state, prefs, save) = (layout_edit.clone(), prefs.clone(), save.clone());
+        Callback::from(move |_| {
+            if !api::window()
+                .confirm_with_message("Restore the default widget positions?")
+                .unwrap_or(false)
+            {
+                return;
+            }
+            let mut layout = state.as_ref().unwrap_or(&prefs.layout).clone();
+            layout.retain(|rect| rect.image.is_some());
+            if state.is_some() {
+                state.set(Some(layout));
+            } else {
+                let mut value = (*prefs).clone();
+                value.layout = layout;
+                save.emit(value);
+            }
+        })
+    };
     let choose_theme = {
         let (prefs, save) = (prefs.clone(), save.clone());
         Callback::from(move |_| {
@@ -195,58 +250,64 @@ fn workspace(props: &WorkspaceProps) -> Html {
             save.emit(value);
         })
     };
+    let move_widget = {
+        let state = layout_edit.clone();
+        Callback::from(move |layout| state.set(Some(layout)))
+    };
+    let editing = layout_edit.is_some();
+    let visible_layout = layout::positioned(
+        layout_edit.as_ref().unwrap_or(&prefs.layout),
+        width.max(132.0),
+        show_media,
+        show_stats,
+    );
     let dismiss = {
         let feedback = feedback.clone();
         Callback::from(move |_| feedback.set(String::new()))
     };
     html! {
-        <div class="shell">
+        <div class="shell" onkeydown={escape}>
             <header class="masthead">
                 <div class="masthead-content">
                     <h1 class="brand"><img src="./assets/dashed.svg" alt="Dashed" width="36" height="36" /></h1>
                     <div class="header-actions">
                         if !network { <span class="offline-status">{icon("offline")}{"Offline"}</span> }
-                        <button class="icon-button header-icon" aria-label={if theme == "dark" { "Switch to light mode" } else { "Switch to dark mode" }}
-                            onclick={choose_theme} disabled={*saving}>{icon(if theme == "dark" { "sun" } else { "moon" })}</button>
-                        <button class="icon-button header-icon" aria-label="Settings" title="Settings" onclick={settings.clone()}>{icon("settings")}</button>
+                        if editing {
+                            <button class="button primary layout-done" disabled={working} onclick={edit}>
+                                {icon("check")}{if *saving { "Saving…" } else { "Done" }}
+                            </button>
+                            <button class="button quiet cancel-edit" onclick={stop_editing} disabled={working}>{"Cancel"}</button>
+                        } else {
+                            <button class="icon-button header-icon" aria-label="Edit layout" title="Edit layout"
+                                onclick={edit} disabled={*saving}>{icon("move")}</button>
+                            <button class="icon-button header-icon" aria-label={if theme == "dark" { "Switch to light mode" } else { "Switch to dark mode" }}
+                                onclick={choose_theme} disabled={*saving}>{icon(if theme == "dark" { "sun" } else { "moon" })}</button>
+                            <button class="icon-button header-icon" aria-label="Settings" title="Settings" onclick={settings.clone()}>{icon("settings")}</button>
+                        }
                     </div>
                 </div>
             </header>
+            if editing {
+                <div class="edit-hint">
+                    <span>{"Drag to move. Pull any border to resize."}</span>
+                    <div class="edit-actions">
+                        <button class="button quiet" disabled={working} onclick={reset.clone()}>{"Reset arrangement"}</button>
+                    </div>
+                </div>
+            }
             if !feedback.is_empty() {
                 <div class="workspace-alert" role="alert"><span>{&*feedback}</span>
                     <button class="icon-button" aria-label="Dismiss message" onclick={dismiss}>{icon("close")}</button></div>
             }
-            <main class="board-frame" aria-label="Dashboard">
-                <section class="widget widget-clock" aria-label="Clock">
-                    <div class="widget-body"><Clock {now} /></div>
-                </section>
-                <section class="widget widget-focus" aria-label="Focus timer">
-                    <div class="widget-header">
-                        <div class="widget-label">{icon("timer")}<h2>{"Focus timer"}</h2></div>
-                    </div>
-                    <div class="widget-body"><FocusTimer /></div>
-                </section>
-                <section class="widget widget-tasks" aria-label="Tasks">
-                    <div class="widget-header">
-                        <div class="widget-label">{icon("tasks")}<h2>{"Tasks"}</h2></div>
-                    </div>
-                    <div class="widget-body"><Tasks initial={props.initial.tasks.clone()} /></div>
-                </section>
-                <section class="widget widget-note" aria-label="Notepad">
-                    <div class="widget-header">
-                        <div class="widget-label">{icon("notes")}<h2>{"Notepad"}</h2></div>
-                    </div>
-                    <div class="widget-body"><Notepad initial={props.initial.note.clone()} /></div>
-                </section>
-                <section class="widget widget-calendar" aria-label="Calendar">
-                    <div class="widget-header">
-                        <div class="widget-label">{icon("calendar")}<h2>{"Calendar"}</h2></div>
-                    </div>
-                    <div class="widget-body"><AgendaView {now} /></div>
-                </section>
-            </main>
+            <Board layout={visible_layout} update={move_widget} {editing} {working} {frame} {width} {show_media} {show_stats}>
+                <Panel widget={Widget::Clock}><Clock {now} /></Panel>
+                <Panel widget={Widget::Focus}><FocusTimer /></Panel>
+                <Panel widget={Widget::Tasks}><Tasks initial={props.initial.tasks.clone()} /></Panel>
+                <Panel widget={Widget::Note}><Notepad initial={props.initial.note.clone()} /></Panel>
+                <Panel widget={Widget::Calendar}><AgendaView {now} /></Panel>
+            </Board>
             if *show_settings {
-                <Settings prefs={(*prefs).clone()} {save} close={close_settings} busy={*saving} />
+                <Settings prefs={(*prefs).clone()} {save} {reset} close={close_settings} busy={*saving} />
             }
         </div>
     }

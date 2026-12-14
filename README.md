@@ -27,3 +27,5 @@ trunk build --release --locked
 ## Arrange the dashboard
 
 Select **Edit layout** to move a widget by its handle. Drag an edge or a corner to resize it. Keyboard users can focus a handle and press the arrow keys. Choose **Done** to keep changes or **Cancel** to discard them. Use **Reset arrangement** for the default layout.
+
+Choose **Add image** in the layout editor to keep a local copy of a picture. Resize its frame to crop it. Resetting widget positions keeps the pictures.

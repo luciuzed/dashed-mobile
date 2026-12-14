@@ -1,4 +1,4 @@
-use dashed_model::{MAX_IMAGES, Widget, WidgetRect};
+use dashed_model::{MAX_IMAGES, Widget, WidgetImage, WidgetRect};
 
 const TWO_COLUMNS: f64 = 680.0;
 const THREE_COLUMNS: f64 = 900.0;
@@ -159,6 +159,42 @@ pub(super) fn positioned(
     rects
 }
 
+pub(super) fn place_image(
+    layout: &mut Vec<WidgetRect>,
+    width: f64,
+    image: WidgetImage,
+    natural_width: f64,
+    natural_height: f64,
+) -> bool {
+    let Some(widget) = (0..MAX_IMAGES as u8)
+        .map(Widget::Image)
+        .find(|id| layout.iter().all(|rect| rect.widget != *id))
+    else {
+        return false;
+    };
+    let scale = (width.min(360.0) / natural_width).min(280.0 / natural_height);
+    let WidgetSize {
+        min_width,
+        min_height,
+        ..
+    } = dimensions(widget);
+    let z = layout.len() + 1;
+    layout.sort_by_key(|rect| rect.z);
+    for (index, rect) in layout.iter_mut().enumerate() {
+        rect.z = index + 1;
+    }
+    layout.push(WidgetRect {
+        widget,
+        x: 0.0,
+        y: next_top(layout),
+        width: (natural_width * scale).round().max(min_width),
+        height: (natural_height * scale).round().max(min_height),
+        z,
+        image: Some(image),
+    });
+    true
+}
+
 pub(super) fn move_rect(
     rect: &WidgetRect,
     edge: &str,
@@ -265,5 +301,43 @@ mod tests {
         assert_eq!(smaller.x + smaller.width, clock.width);
         assert_eq!(smaller.y + smaller.height, clock.height);
         assert_eq!(smaller.height, 161.0);
+    }
+
+    fn photo() -> WidgetImage {
+        WidgetImage {
+            name: "Map.png".into(),
+            source: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=".into(),
+            cropped: false,
+        }
+    }
+
+    #[test]
+    fn resizing_a_photo_crops_it_but_moving_it_does_not() {
+        let mut layout = Vec::new();
+        assert!(place_image(&mut layout, 320.0, photo(), 1600.0, 800.0));
+        let first = &layout[0];
+        assert_eq!((first.width, first.height), (320.0, 160.0));
+
+        let moved = move_rect(first, "move", 0.0, 10.0, 320.0);
+        let resized = move_rect(&moved, "s", 0.0, 20.0, 320.0);
+
+        assert!(!moved.image.unwrap().cropped);
+        assert!(resized.image.unwrap().cropped);
+    }
+
+    #[test]
+    fn a_removed_photo_frees_its_slot() {
+        let mut layout = Vec::new();
+        for _ in 0..MAX_IMAGES {
+            assert!(place_image(&mut layout, 320.0, photo(), 500.0, 400.0));
+        }
+        assert!(!place_image(&mut layout, 320.0, photo(), 500.0, 400.0));
+
+        let removed = layout.remove(3);
+        assert!(place_image(&mut layout, 320.0, photo(), 500.0, 400.0));
+
+        let replacement = layout.last().unwrap();
+        assert_eq!(replacement.widget, removed.widget);
+        assert_eq!(replacement.z, MAX_IMAGES);
     }
 }

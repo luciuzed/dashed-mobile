@@ -3,6 +3,7 @@ mod calendar;
 mod clock;
 mod focus;
 mod icons;
+mod image;
 mod settings;
 mod tasks;
 
@@ -12,7 +13,7 @@ use board::{Board, Panel, use_board_width};
 use calendar::AgendaView;
 use chrono::{DateTime, Local, Timelike};
 use clock::Clock;
-use dashed_model::{Dashboard, Preferences, Theme, Widget, WidgetRect};
+use dashed_model::{Dashboard, MAX_IMAGES, Preferences, Theme, Widget, WidgetRect};
 use focus::FocusTimer;
 use gloo_events::EventListener;
 use gloo_timers::callback::Interval;
@@ -21,6 +22,7 @@ use serde::Serialize;
 use settings::Settings;
 use tasks::Tasks;
 use wasm_bindgen_futures::spawn_local;
+use web_sys::HtmlInputElement;
 use yew::prelude::*;
 
 #[hook]
@@ -139,6 +141,20 @@ struct SavePreferences<'a> {
     value: &'a Preferences,
 }
 
+#[hook]
+fn use_scroll_to_new_image(frame: NodeRef, count: usize, editing: bool) {
+    let previous = use_mut_ref(|| None);
+    use_effect_with((count, editing), move |&(count, editing)| {
+        let old_count = previous.borrow_mut().replace(count);
+        if editing
+            && old_count.is_some_and(|old| count > old)
+            && let Some(frame) = frame.cast::<web_sys::HtmlElement>()
+        {
+            frame.set_scroll_top(frame.scroll_height());
+        }
+    });
+}
+
 #[function_component(Workspace)]
 fn workspace(props: &WorkspaceProps) -> Html {
     let show_settings = use_state(|| false);
@@ -146,6 +162,8 @@ fn workspace(props: &WorkspaceProps) -> Html {
     let layout_edit = use_state(|| None::<Vec<WidgetRect>>);
     let frame = use_node_ref();
     let width = use_board_width(frame.clone());
+    let image_picker = use_node_ref();
+    let adding_image = use_state(|| false);
     let network = use_online();
     let prefs = use_state(|| props.initial.preferences.clone());
     let theme = use_appearance(prefs.theme);
@@ -153,7 +171,7 @@ fn workspace(props: &WorkspaceProps) -> Html {
     let feedback = use_state(String::new);
     let saving = use_state(|| false);
     let pending = use_mut_ref(|| false);
-    let working = *saving;
+    let working = *saving || *adding_image;
     let show_stats = false;
     let show_media = false;
     let save = {
@@ -261,6 +279,66 @@ fn workspace(props: &WorkspaceProps) -> Html {
         show_media,
         show_stats,
     );
+    let images = visible_layout
+        .iter()
+        .filter(|rect| rect.image.is_some())
+        .count();
+    let at_image_limit = images >= MAX_IMAGES;
+    use_scroll_to_new_image(frame.clone(), images, editing);
+    let pick_image = {
+        let picker = image_picker.clone();
+        Callback::from(move |_| {
+            if let Some(picker) = picker.cast::<HtmlInputElement>() {
+                picker.click();
+            }
+        })
+    };
+    let add_image = {
+        let (state, adding, feedback, layout) = (
+            layout_edit.clone(),
+            adding_image.clone(),
+            feedback.clone(),
+            visible_layout.clone(),
+        );
+        Callback::from(move |event: Event| {
+            let Some(picker) = api::field::<HtmlInputElement>(&event) else {
+                return;
+            };
+            let file = picker.files().and_then(|files| files.get(0));
+            picker.set_value("");
+            let Some(file) = file else {
+                return;
+            };
+            if working || !editing || at_image_limit {
+                return;
+            }
+            adding.set(true);
+            let (state, adding, feedback, mut layout) = (
+                state.clone(),
+                adding.clone(),
+                feedback.clone(),
+                layout.clone(),
+            );
+            spawn_local(async move {
+                match image::prepare(file).await {
+                    Ok(photo) => {
+                        if layout::place_image(
+                            &mut layout,
+                            width.max(132.0),
+                            photo.image,
+                            photo.width,
+                            photo.height,
+                        ) {
+                            state.set(Some(layout));
+                            feedback.set(String::new());
+                        }
+                    }
+                    Err(fault) => feedback.set(fault.message),
+                }
+                adding.set(false);
+            });
+        })
+    };
     let dismiss = {
         let feedback = feedback.clone();
         Callback::from(move |_| feedback.set(String::new()))
@@ -291,6 +369,10 @@ fn workspace(props: &WorkspaceProps) -> Html {
                 <div class="edit-hint">
                     <span>{"Drag to move. Pull any border to resize."}</span>
                     <div class="edit-actions">
+                        <input ref={image_picker} type="file" accept="image/*" hidden={true} onchange={add_image} />
+                        <button class="button secondary" disabled={working || at_image_limit} onclick={pick_image}>
+                            {icon("plus")}{if *adding_image { "Adding image…" } else if at_image_limit { "Image limit reached" } else { "Add image" }}
+                        </button>
                         <button class="button quiet" disabled={working} onclick={reset.clone()}>{"Reset arrangement"}</button>
                     </div>
                 </div>

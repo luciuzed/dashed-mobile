@@ -368,4 +368,40 @@ mod tests {
         let saved = store.note().unwrap().note;
         assert_eq!(saved.text, "Original");
     }
+
+    #[test]
+    fn rejecting_a_remote_image_keeps_the_saved_photo() {
+        use dashed_model::{Widget, WidgetImage, WidgetRect};
+
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("dashboard.sqlite3");
+        let store = Store::new(path.clone());
+        let mut prefs = Preferences::default();
+        let photo = WidgetImage {
+            name: "Map.webp".into(),
+            source:
+                "data:image/webp;base64,UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEADsD+JaQAA3AAAAAA"
+                    .into(),
+            cropped: true,
+        };
+        prefs.layout.push(WidgetRect {
+            widget: Widget::Image(0),
+            x: 0.0,
+            y: 120.0,
+            z: 1,
+            width: 180.0,
+            height: 96.0,
+            image: Some(photo.clone()),
+        });
+        store.set_preferences(prefs.clone()).unwrap();
+
+        let changed = prefs.layout[0].image.as_mut().unwrap();
+        changed.source = "https://example.org/map.webp".into();
+        assert!(store.set_preferences(prefs).is_err());
+        drop(store);
+
+        let reopened = Store::new(path);
+        let saved = reopened.preferences().unwrap();
+        assert_eq!(saved.layout[0].image, Some(photo));
+    }
 }

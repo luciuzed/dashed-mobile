@@ -1,0 +1,15 @@
+[package]
+name = "tauri-plugin-dashed-device"
+version = "0.1.0"
+edition = "2024"
+publish = false
+links = "tauri-plugin-dashed-device"
+
+[build-dependencies]
+tauri-plugin = { version = "2", features = ["build"] }
+
+[dependencies]
+dashed-model = { path = "../../crates/model" }
+tauri = "2"
+serde_json = "1"
+

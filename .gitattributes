@@ -1,0 +1,2 @@
+src-tauri/gen/android/gradlew text eol=lf
+scripts/*.sh text eol=lf

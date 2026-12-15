@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "main",
+  "description": "The Dashed dashboard window",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}
+

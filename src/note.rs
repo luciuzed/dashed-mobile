@@ -1,5 +1,5 @@
 use crate::api;
-use dashed_model::Note;
+use dashed_model::{DocumentAction, Note};
 use gloo_events::EventListener;
 use gloo_timers::callback::Timeout;
 use serde::Serialize;
@@ -19,6 +19,7 @@ struct Draft {
     value: Note,
     persisted: u64,
     pending: Option<Timeout>,
+    locked: bool,
 }
 
 type DraftRef = Rc<RefCell<Draft>>;
@@ -27,6 +28,13 @@ type DraftRef = Rc<RefCell<Draft>>;
 struct Edit<'a> {
     text: &'a str,
     revision: u64,
+}
+
+#[derive(Serialize)]
+struct Action {
+    action: DocumentAction,
+    revision: u64,
+    discard: bool,
 }
 
 async fn save_draft(note: &Note) -> dashed_model::Reply<Note> {
@@ -40,7 +48,7 @@ async fn save_draft(note: &Note) -> dashed_model::Reply<Note> {
 fn flush(draft: DraftRef, status: UseStateHandle<String>) {
     let note = {
         let draft = draft.borrow();
-        if draft.persisted >= draft.value.revision {
+        if draft.locked || draft.persisted >= draft.value.revision {
             return;
         }
         draft.value.clone()
@@ -51,7 +59,7 @@ fn flush(draft: DraftRef, status: UseStateHandle<String>) {
         if let Ok(saved) = &result {
             draft.persisted = draft.persisted.max(saved.revision);
         }
-        if draft.value.revision == note.revision {
+        if draft.value.revision == note.revision && !draft.locked {
             status.set(match result {
                 Ok(_) => "Draft saved locally".into(),
                 Err(error) => error.message,
@@ -60,14 +68,32 @@ fn flush(draft: DraftRef, status: UseStateHandle<String>) {
     });
 }
 
+async fn run_document_action(
+    draft: &DraftRef,
+    original: &Note,
+    action: DocumentAction,
+) -> dashed_model::Reply<Option<Note>> {
+    let saved = save_draft(original).await?;
+    draft.borrow_mut().persisted = saved.revision;
+    // The editor confirms replacement before locking the draft.
+    let request = Action {
+        action,
+        revision: saved.revision,
+        discard: true,
+    };
+    api::call("document_action", &request).await
+}
+
 #[function_component(Notepad)]
 pub fn notepad(props: &Props) -> Html {
     let draft = use_mut_ref(|| Draft {
         value: props.initial.clone(),
         persisted: props.initial.revision,
         pending: None,
+        locked: false,
     });
     let current = use_state(|| props.initial.clone());
+    let busy = use_state(|| false);
     let status = use_state(|| "Draft saved locally".to_owned());
 
     {
@@ -91,7 +117,7 @@ pub fn notepad(props: &Props) -> Html {
             };
             let text = input.value();
             let mut state = draft.borrow_mut();
-            if !dashed_model::valid_note_text(&text) {
+            if state.locked || !dashed_model::valid_note_text(&text) {
                 input.set_value(&state.value.text);
                 status.set("Use plain text up to 2 MiB.".into());
                 return;
@@ -111,6 +137,67 @@ pub fn notepad(props: &Props) -> Html {
         })
     };
 
+    let act = |action| {
+        let (draft, current, busy, status) =
+            (draft.clone(), current.clone(), busy.clone(), status.clone());
+        Callback::from(move |()| {
+            let original = {
+                let mut state = draft.borrow_mut();
+                if state.locked {
+                    return;
+                }
+                let replacing = matches!(action, DocumentAction::New | DocumentAction::Open);
+                if replacing
+                    && state.value.dirty
+                    && !api::window()
+                        .confirm_with_message("Replace the current unsaved draft?")
+                        .unwrap_or(false)
+                {
+                    return;
+                }
+                state.pending.take();
+                state.locked = true;
+                state.value.clone()
+            };
+            busy.set(true);
+            let (draft, current, busy, status) =
+                (draft.clone(), current.clone(), busy.clone(), status.clone());
+            spawn_local(async move {
+                let result = run_document_action(&draft, &original, action).await;
+                let mut state = draft.borrow_mut();
+                state.locked = false;
+                status.set(match result {
+                    Ok(Some(note)) => {
+                        state.persisted = note.revision;
+                        state.value = note.clone();
+                        current.set(note);
+                        if matches!(action, DocumentAction::Save | DocumentAction::SaveAs) {
+                            "File saved".into()
+                        } else {
+                            "Draft saved locally".into()
+                        }
+                    }
+                    Ok(None) => "Draft saved locally".into(),
+                    Err(error) => error.message,
+                });
+                busy.set(false);
+            });
+        })
+    };
+
+    let click = |action| act(action).reform(|_: MouseEvent| ());
+    let quick_save = act(DocumentAction::Save);
+    let quick_save_as = act(DocumentAction::SaveAs);
+    let keyboard = Callback::from(move |event: KeyboardEvent| {
+        if (event.ctrl_key() || event.meta_key()) && event.key().eq_ignore_ascii_case("s") {
+            event.prevent_default();
+            if event.shift_key() {
+                quick_save_as.emit(());
+            } else {
+                quick_save.emit(());
+            }
+        }
+    });
     html! {
         <div class="notes-body">
             <div class="note-toolbar">
@@ -119,9 +206,15 @@ pub fn notepad(props: &Props) -> Html {
                     <span>{current.name.as_deref().unwrap_or("Untitled")}</span>
                     if current.dirty { <span class="dirty-dot" aria-label="Unsaved file">{"●"}</span> }
                 </div>
+                <div class="note-controls">
+                    <button class="button quiet" disabled={*busy} onclick={click(DocumentAction::New)}>{"New"}</button>
+                    <button class="button quiet" disabled={*busy} onclick={click(DocumentAction::Open)}>{"Open"}</button>
+                    <button class="button quiet note-save" disabled={*busy} onclick={click(DocumentAction::Save)}>{"Save"}</button>
+                    <button class="button quiet" disabled={*busy} onclick={click(DocumentAction::SaveAs)}>{"Save As"}</button>
+                </div>
             </div>
             <textarea aria-label="Notepad text" placeholder="Write a note…" value={current.text.clone()} oninput={input}
-                spellcheck="false" />
+                readonly={*busy} onkeydown={keyboard} spellcheck="false" />
             <div class="note-status" role="status">
                 <span>{&*status}</span><span><span class="numeric">{current.text.chars().count()}</span>{" characters"}</span>
             </div>

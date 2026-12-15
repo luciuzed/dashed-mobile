@@ -187,6 +187,15 @@ pub struct Note {
     pub revision: u64,
 }
 
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DocumentAction {
+    New,
+    Open,
+    Save,
+    SaveAs,
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Platform {

@@ -54,3 +54,7 @@ rustup target add aarch64-apple-ios-sim
 cargo tauri ios init
 cargo tauri ios dev
 ```
+
+## Text files
+
+Use **Open** to read plain text. Use **Save** to update a writable document or **Save As** for a copy. On iOS choose a destination in Files. If the original changes elsewhere, use **Save As** to keep both versions.

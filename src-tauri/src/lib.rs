@@ -1,7 +1,7 @@
 mod document;
 mod store;
 
-use dashed_model::{Dashboard, Fault, Note, Platform, Preferences, Reply, Task};
+use dashed_model::{Dashboard, DocumentAction, Fault, Note, Platform, Preferences, Reply, Task};
 use store::Store;
 use tauri::{AppHandle, Manager};
 
@@ -32,11 +32,6 @@ async fn dashboard(app: AppHandle) -> Reply<Dashboard> {
 }
 
 #[tauri::command]
-async fn preferences(app: AppHandle, value: Preferences) -> Reply<Preferences> {
-    work(move || app.state::<Store>().set_preferences(value)).await
-}
-
-#[tauri::command]
 async fn change_task(
     app: AppHandle,
     id: Option<i64>,
@@ -48,13 +43,31 @@ async fn change_task(
 }
 
 #[tauri::command]
+async fn preferences(app: AppHandle, value: Preferences) -> Reply<Preferences> {
+    work(move || app.state::<Store>().set_preferences(value)).await
+}
+
+#[tauri::command]
 async fn save_draft(app: AppHandle, text: String, revision: u64) -> Reply<Note> {
     work(move || app.state::<Store>().save_draft(text, revision)).await
+}
+
+#[tauri::command]
+async fn document_action(
+    app: AppHandle,
+    action: DocumentAction,
+    revision: u64,
+    discard: bool,
+) -> Reply<Option<Note>> {
+    work(move || document::action(&app, &app.state::<Store>(), action, revision, discard)).await
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_dashed_device::init())
         .setup(|app| {
             let directory = app.path().app_local_data_dir()?;
             #[cfg(all(debug_assertions, desktop))]
@@ -66,9 +79,10 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             dashboard,
-            preferences,
             change_task,
-            save_draft
+            preferences,
+            save_draft,
+            document_action,
         ])
         .run(tauri::generate_context!())
         .expect("Could not start Dashed Mobile");

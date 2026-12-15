@@ -202,6 +202,9 @@ a { color: inherit; }
 .note-file svg { flex: none; }
 .note-file > span:not(.dirty-dot) { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .dirty-dot { font-size: 8px; line-height: 1; }
+.note-controls { display: flex; align-items: center; gap: 1px; flex: none; }
+.note-controls .button { padding-inline: 6px; font-size: 11px; min-height: 27px; }
+.note-controls .note-save { background: var(--fill); }
 .notes-body textarea {
   flex: 1; width: 100%; min-height: 38px; background: var(--raised); border: 0; resize: none;
   padding: 16px; border-radius: 0; line-height: 1.6; font-size: 14px;
@@ -327,6 +330,7 @@ button { touch-action: manipulation; }
   }
   .task-checkbox { width: 20px; height: 20px; }
   .task-action { width: 37px; height: 40px; }
+  .note-controls .button { min-height: 38px; }
   .rename-task input, .task-input input, .notes-body textarea { font-size: 16px; }
   .handle-n, .handle-s { height: 16px; }
   .handle-e, .handle-w { width: 16px; }

@@ -5,7 +5,7 @@ edition = "2024"
 publish = false
 
 [workspace]
-members = ["crates/model", "src-tauri"]
+members = ["crates/model", "src-tauri", "src-tauri/device"]
 default-members = ["."]
 resolver = "3"
 

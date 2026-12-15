@@ -126,6 +126,15 @@ impl Store {
         self.access(read_note)
     }
 
+    pub fn replace_note(&self, revision: u64, note: &StoredNote) -> Reply<()> {
+        self.access(|db| {
+            if read_note(db)?.note.revision != revision {
+                return Err(stale_note());
+            }
+            put_note(db, note)
+        })
+    }
+
     pub fn save_draft(&self, text: String, revision: u64) -> Reply<Note> {
         check_text(&text)?;
         self.access(|db| {
@@ -403,5 +412,16 @@ mod tests {
         let reopened = Store::new(path);
         let saved = reopened.preferences().unwrap();
         assert_eq!(saved.layout[0].image, Some(photo));
+    }
+
+    #[test]
+    fn an_old_file_picker_cannot_replace_a_newer_draft() {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Store::new(folder.path().join("dashboard.sqlite3"));
+        store.save_draft("New text".into(), 5).unwrap();
+
+        let replacement = StoredNote::default();
+        assert!(store.replace_note(4, &replacement).is_err());
+        assert_eq!(store.note().unwrap().note.text, "New text");
     }
 }

@@ -99,6 +99,7 @@ pub(crate) fn icon(name: &str) -> Html {
             <path d="M3 12a9 9 0 1 1 9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" />
             <path d="M3 21v-5h5" />
         </> },
+        "pulse" => html! { <path d="M22 12h-4l-3 9L9 3l-3 9H2" /> },
         _ => return Html::default(),
     };
     html! {

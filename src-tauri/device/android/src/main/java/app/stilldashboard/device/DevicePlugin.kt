@@ -1,7 +1,10 @@
 package app.stilldashboard.device
 
 import android.app.Activity
+import android.app.ActivityManager
 import android.content.Intent
+import android.os.Process
+import android.os.SystemClock
 import android.provider.OpenableColumns
 import androidx.activity.result.ActivityResult
 import app.tauri.annotation.ActivityCallback
@@ -20,6 +23,36 @@ internal class DocumentArgs {
 
 @TauriPlugin
 class DevicePlugin(private val host: Activity) : Plugin(host) {
+    private var cpuSample: Pair<Long, Long>? = null
+
+    @Command
+    @Synchronized
+    fun systemStats(invoke: Invoke) {
+        val manager = host.getSystemService(ActivityManager::class.java) ?: run {
+            invoke.reject("Device memory statistics are unavailable.")
+            return
+        }
+        val memory = ActivityManager.MemoryInfo()
+        manager.getMemoryInfo(memory)
+        val now = SystemClock.uptimeMillis()
+        val cpuTime = Process.getElapsedCpuTime()
+        val cpu = cpuSample?.let { (previousTime, previousCpu) ->
+            val elapsed = now - previousTime
+            if (elapsed > 0) {
+                val cores = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
+                (100.0 * (cpuTime - previousCpu) / elapsed / cores).coerceIn(0.0, 100.0)
+            } else null
+        }
+        cpuSample = now to cpuTime
+        invoke.resolve(JSObject().apply {
+            if (cpu != null) put("cpu", cpu)
+            put("cpuLabel", "App CPU")
+            put("ramUsed", (memory.totalMem - memory.availMem).coerceAtLeast(0))
+            put("ramTotal", memory.totalMem)
+            put("ramLabel", "RAM")
+        })
+    }
+
     @Command
     fun pickDocument(invoke: Invoke) {
         val args = invoke.parseArgs(DocumentArgs::class.java)

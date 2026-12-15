@@ -1,9 +1,12 @@
 mod document;
 mod store;
 
-use dashed_model::{Dashboard, DocumentAction, Fault, Note, Platform, Preferences, Reply, Task};
+use dashed_model::{
+    Dashboard, DocumentAction, Fault, Note, Platform, Preferences, Reply, SystemStats, Task,
+};
 use store::Store;
 use tauri::{AppHandle, Manager};
+use tauri_plugin_dashed_device::Device;
 
 async fn work<T: Send + 'static>(action: impl FnOnce() -> Reply<T> + Send + 'static) -> Reply<T> {
     tauri::async_runtime::spawn_blocking(action)
@@ -62,6 +65,11 @@ async fn document_action(
     work(move || document::action(&app, &app.state::<Store>(), action, revision, discard)).await
 }
 
+#[tauri::command]
+async fn system_stats(app: AppHandle) -> Reply<SystemStats> {
+    work(move || app.state::<Device>().system_stats()).await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -83,6 +91,7 @@ pub fn run() {
             preferences,
             save_draft,
             document_action,
+            system_stats,
         ])
         .run(tauri::generate_context!())
         .expect("Could not start Dashed Mobile");

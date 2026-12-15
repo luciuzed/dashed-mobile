@@ -58,3 +58,5 @@ cargo tauri ios dev
 ## Text files
 
 Use **Open** to read plain text. Use **Save** to update a writable document or **Save As** for a copy. On iOS choose a destination in Files. If the original changes elsewhere, use **Save As** to keep both versions.
+
+On mobile, **System Stats** refreshes every three seconds. Android reports CPU use by Dashed. iOS reports device CPU use. Both show memory use.

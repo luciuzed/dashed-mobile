@@ -1,5 +1,4 @@
-#[cfg(mobile)]
-use dashed_model::{Fault, Reply};
+use dashed_model::{Fault, Reply, SystemStats};
 use tauri::{
     Manager, Runtime,
     plugin::{Builder, TauriPlugin},
@@ -38,6 +37,18 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
 }
 
 impl<R: Runtime> Device<R> {
+    pub fn system_stats(&self) -> Reply<SystemStats> {
+        #[cfg(mobile)]
+        return self
+            .handle
+            .run_mobile_plugin("systemStats", ())
+            .map_err(|_| Fault::new("Could not read device statistics."));
+        #[cfg(not(mobile))]
+        Err(Fault::new(
+            "Device statistics are available on Android and iOS.",
+        ))
+    }
+
     #[cfg(target_os = "android")]
     pub fn pick_document(
         &self,

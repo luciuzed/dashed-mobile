@@ -173,6 +173,16 @@ impl Preferences {
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SystemStats {
+    pub cpu: Option<f64>,
+    pub cpu_label: String,
+    pub ram_used: u64,
+    pub ram_total: u64,
+    pub ram_label: String,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct Task {
     pub id: i64,
     pub title: String,

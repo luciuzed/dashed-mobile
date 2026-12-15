@@ -4,7 +4,9 @@ mod clock;
 mod focus;
 mod icons;
 mod image;
+mod poll;
 mod settings;
+mod stats;
 mod tasks;
 
 use crate::note::Notepad;
@@ -13,13 +15,14 @@ use board::{Board, Panel, use_board_width};
 use calendar::AgendaView;
 use chrono::{DateTime, Local, Timelike};
 use clock::Clock;
-use dashed_model::{Dashboard, MAX_IMAGES, Preferences, Theme, Widget, WidgetRect};
+use dashed_model::{Dashboard, MAX_IMAGES, Platform, Preferences, Theme, Widget, WidgetRect};
 use focus::FocusTimer;
 use gloo_events::EventListener;
 use gloo_timers::callback::Interval;
 pub(crate) use icons::icon;
 use serde::Serialize;
 use settings::Settings;
+use stats::DeviceStats;
 use tasks::Tasks;
 use wasm_bindgen_futures::spawn_local;
 use web_sys::HtmlInputElement;
@@ -172,7 +175,8 @@ fn workspace(props: &WorkspaceProps) -> Html {
     let saving = use_state(|| false);
     let pending = use_mut_ref(|| false);
     let working = *saving || *adding_image;
-    let show_stats = false;
+    let platform = props.initial.platform;
+    let show_stats = platform != Platform::Desktop;
     let show_media = false;
     let save = {
         let layout_edit = layout_edit.clone();
@@ -384,6 +388,7 @@ fn workspace(props: &WorkspaceProps) -> Html {
             <Board layout={visible_layout} update={move_widget} {editing} {working} {frame} {width} {show_media} {show_stats}>
                 <Panel widget={Widget::Clock}><Clock {now} /></Panel>
                 <Panel widget={Widget::Focus}><FocusTimer /></Panel>
+                <Panel widget={Widget::Stats}><DeviceStats /></Panel>
                 <Panel widget={Widget::Tasks}><Tasks initial={props.initial.tasks.clone()} /></Panel>
                 <Panel widget={Widget::Note}><Notepad initial={props.initial.note.clone()} /></Panel>
                 <Panel widget={Widget::Calendar}><AgendaView {now} /></Panel>

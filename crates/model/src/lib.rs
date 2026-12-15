@@ -187,9 +187,18 @@ pub struct Note {
     pub revision: u64,
 }
 
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Platform {
+    Android,
+    Ios,
+    Desktop,
+}
+
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 pub struct Dashboard {
     pub tasks: Vec<Task>,
     pub note: Note,
     pub preferences: Preferences,
+    pub platform: Platform,
 }

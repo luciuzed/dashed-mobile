@@ -29,3 +29,28 @@ trunk build --release --locked
 Select **Edit layout** to move a widget by its handle. Drag an edge or a corner to resize it. Keyboard users can focus a handle and press the arrow keys. Choose **Done** to keep changes or **Cancel** to discard them. Use **Reset arrangement** for the default layout.
 
 Choose **Add image** in the layout editor to keep a local copy of a picture. Resize its frame to crop it. Resetting widget positions keeps the pictures.
+
+## Mobile development
+
+From the project root, install stable Rust, Trunk and Tauri CLI 2.
+
+```sh
+rustup target add wasm32-unknown-unknown
+cargo install trunk --locked
+cargo install tauri-cli --version "^2" --locked
+```
+
+For Android, use JDK 17, SDK Platform 36, Build Tools 36.0.0 and NDK r28c. Set `JAVA_HOME`, `ANDROID_HOME` and `NDK_HOME` to their installation directories. Build a debug APK for an ARM64 device with
+
+```sh
+rustup target add aarch64-linux-android
+cargo tauri android build --apk --debug --target aarch64 --split-per-abi
+```
+
+On a Mac with Xcode and an iOS 17 or later simulator, run these commands for an Apple Silicon simulator.
+
+```sh
+rustup target add aarch64-apple-ios-sim
+cargo tauri ios init
+cargo tauri ios dev
+```

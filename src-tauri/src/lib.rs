@@ -1,7 +1,7 @@
 mod document;
 mod store;
 
-use dashed_model::{Dashboard, Fault, Note, Preferences, Reply, Task};
+use dashed_model::{Dashboard, Fault, Note, Platform, Preferences, Reply, Task};
 use store::Store;
 use tauri::{AppHandle, Manager};
 
@@ -19,6 +19,13 @@ async fn dashboard(app: AppHandle) -> Reply<Dashboard> {
             tasks: store.tasks()?,
             note: store.note()?.note,
             preferences: store.preferences()?,
+            platform: if cfg!(target_os = "android") {
+                Platform::Android
+            } else if cfg!(target_os = "ios") {
+                Platform::Ios
+            } else {
+                Platform::Desktop
+            },
         })
     })
     .await
@@ -45,6 +52,7 @@ async fn save_draft(app: AppHandle, text: String, revision: u64) -> Reply<Note> 
     work(move || app.state::<Store>().save_draft(text, revision)).await
 }
 
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .setup(|app| {

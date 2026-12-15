@@ -22,6 +22,7 @@
     "active": true,
     "publisher": "Dashed",
     "icon": ["icons/icon.png", "icons/icon.ico"],
-    "shortDescription": "A daily dashboard"
+    "shortDescription": "A daily dashboard for tasks, notes, and your agenda",
+    "iOS": { "minimumSystemVersion": "17.0" }
   }
 }

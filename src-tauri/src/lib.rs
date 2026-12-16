@@ -2,7 +2,8 @@ mod document;
 mod store;
 
 use dashed_model::{
-    Agenda, Dashboard, DocumentAction, Fault, Note, Platform, Preferences, Reply, SystemStats, Task,
+    Agenda, Dashboard, DocumentAction, Fault, Note, Platform, Playback, PlaybackAction,
+    Preferences, Reply, SystemStats, Task,
 };
 use store::Store;
 use tauri::{AppHandle, Manager};
@@ -79,6 +80,21 @@ async fn system_stats(app: AppHandle) -> Reply<SystemStats> {
     work(move || app.state::<Device>().system_stats()).await
 }
 
+#[tauri::command]
+async fn device_playback(app: AppHandle) -> Reply<Playback> {
+    work(move || app.state::<Device>().playback()).await
+}
+
+#[tauri::command]
+async fn playback_settings(app: AppHandle) -> Reply<()> {
+    work(move || app.state::<Device>().playback_settings()).await
+}
+
+#[tauri::command]
+async fn playback_action(app: AppHandle, session: String, action: PlaybackAction) -> Reply<()> {
+    work(move || app.state::<Device>().playback_action(session, action)).await
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
@@ -102,6 +118,9 @@ pub fn run() {
             document_action,
             device_agenda,
             system_stats,
+            device_playback,
+            playback_settings,
+            playback_action
         ])
         .run(tauri::generate_context!())
         .expect("Could not start Dashed Mobile");

@@ -64,3 +64,7 @@ On mobile, **System Stats** refreshes every three seconds. Android reports CPU u
 ## Agenda
 
 While online, open **Settings** and use **Connect** under Google Calendar. Pick calendars for the next 14 days. Events are read-only. Going offline clears the agenda until the device reconnects. The month grid stays available.
+
+## Now Playing
+
+On Android, choose **Settings**, then **Manage access** to allow notification access. Start playback in a media app. Dashed enables the controls supported by that session.

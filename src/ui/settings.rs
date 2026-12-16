@@ -1,5 +1,6 @@
-use super::icon;
-use dashed_model::{Agenda, Platform, Preferences, Theme};
+use super::{api, icon};
+use dashed_model::{Agenda, Platform, Playback, Preferences, Theme};
+use wasm_bindgen_futures::spawn_local;
 use web_sys::HtmlDialogElement;
 use yew::prelude::*;
 
@@ -7,6 +8,7 @@ use yew::prelude::*;
 pub(super) struct Props {
     pub prefs: Preferences,
     pub data: Agenda,
+    pub playback: Playback,
     pub platform: Platform,
     pub save: Callback<Preferences>,
     pub connect: Callback<MouseEvent>,
@@ -17,9 +19,38 @@ pub(super) struct Props {
     pub calendar_error: String,
 }
 
+fn calendar_choice(props: &Props, source: &dashed_model::CalendarSource) -> Html {
+    let mut next = props.prefs.clone();
+    let ids = next.calendar_ids.get_or_insert_with(|| {
+        props
+            .data
+            .sources
+            .iter()
+            .map(|calendar| calendar.id.clone())
+            .collect()
+    });
+
+    let checked = ids.contains(&source.id);
+    if checked {
+        ids.retain(|id| *id != source.id);
+    } else {
+        ids.push(source.id.clone());
+    }
+
+    let save = props.save.clone();
+    let onchange = Callback::from(move |_| save.emit(next.clone()));
+    html! {
+        <label class="calendar-option">
+            <input type="checkbox" {checked} {onchange} />
+            <span>{&source.title}<small>{&source.account}</small></span>
+        </label>
+    }
+}
+
 #[function_component(Settings)]
 pub(super) fn settings(props: &Props) -> Html {
     let dialog = use_node_ref();
+    let device_error = use_state(String::new);
     {
         let dialog = dialog.clone();
         use_effect_with((), move |_| {
@@ -38,6 +69,18 @@ pub(super) fn settings(props: &Props) -> Html {
         }
     });
 
+    let notification_settings = Callback::from({
+        let device_error = device_error.clone();
+        move |_| {
+            let device_error = device_error.clone();
+            spawn_local(async move {
+                device_error.set(match api::call::<()>("playback_settings", &()).await {
+                    Ok(()) => String::new(),
+                    Err(fault) => fault.message,
+                });
+            });
+        }
+    });
     let save = |value: Preferences| {
         let save = props.save.clone();
         Callback::from(move |_| save.emit(value.clone()))
@@ -92,21 +135,19 @@ pub(super) fn settings(props: &Props) -> Html {
                         if props.data.accessible && !props.data.sources.is_empty() {
                             <fieldset class="calendar-options" disabled={props.busy}>
                                 <legend>{"Calendars to show"}</legend>
-                                {for props.data.sources.iter().map(|source| {
-                                    let mut next = props.prefs.clone();
-                                    let ids = next.calendar_ids.get_or_insert_with(|| props.data.sources.iter().map(|source| source.id.clone()).collect());
-                                    let checked = ids.contains(&source.id);
-                                    if checked { ids.retain(|id| *id != source.id); } else { ids.push(source.id.clone()); }
-                                    let update = props.save.clone();
-                                    html! {
-                                        <label class="calendar-option"><input type="checkbox" {checked}
-                                            onchange={Callback::from(move |_| update.emit(next.clone()))} />
-                                            <span>{&source.title}<small>{&source.account}</small></span></label>
-                                    }
-                                })}
+                                {for props.data.sources.iter().map(|source| calendar_choice(props, source))}
                             </fieldset>
                         }
                     </section>
+                }
+                if props.platform == Platform::Android {
+                    <section class="settings-row">
+                        <div><h3>{"Now Playing"}</h3>
+                            <p>{if props.playback.accessible { "Access to the active media session is enabled." }
+                                else { "Allow notification access to display and control playback." }}</p></div>
+                        <button class="button secondary" onclick={notification_settings}>{"Manage access"}</button>
+                    </section>
+                    if !device_error.is_empty() { <p class="widget-message" role="alert">{&*device_error}</p> }
                 }
                 <section class="settings-row">
                     <div><h3>{"Arrangement"}</h3><p>{"Restore the default widget positions."}</p></div>

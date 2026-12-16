@@ -247,3 +247,24 @@ pub struct Agenda {
     pub sources: Vec<CalendarSource>,
     pub events: Vec<AgendaEvent>,
 }
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum PlaybackAction {
+    Previous,
+    Play,
+    Pause,
+    Next,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Playback {
+    pub accessible: bool,
+    pub session: Option<String>,
+    pub title: String,
+    pub artist: String,
+    pub playing: bool,
+    pub actions: Vec<PlaybackAction>,
+    pub artwork: Option<String>,
+}

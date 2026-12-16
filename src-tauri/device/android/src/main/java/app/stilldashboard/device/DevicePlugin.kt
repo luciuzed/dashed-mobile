@@ -3,12 +3,24 @@ package app.stilldashboard.device
 import android.Manifest
 import android.app.Activity
 import android.app.ActivityManager
+import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.ContentUris
+import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.media.MediaMetadata
+import android.media.session.MediaController
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
+import android.os.Build
 import android.os.Process
 import android.os.SystemClock
 import android.provider.CalendarContract
+import android.provider.Settings
 import android.provider.OpenableColumns
+import android.service.notification.NotificationListenerService
+import android.util.Base64
 import androidx.activity.result.ActivityResult
 import app.tauri.PermissionState
 import app.tauri.annotation.ActivityCallback
@@ -21,17 +33,28 @@ import app.tauri.plugin.Invoke
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.Plugin
 import org.json.JSONArray
+import java.io.ByteArrayOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
 import java.util.concurrent.Executors
 
+// Android requires this service declaration to authorize MediaSessionManager.
+// It deliberately has no notification callbacks.
+class DashedMediaAccess : NotificationListenerService()
+
 @InvokeArg
 internal class AgendaArgs {
     var startMs: Long = 0
     var endMs: Long = 0
     var request: Boolean = false
+}
+
+@InvokeArg
+internal class PlaybackArgs {
+    lateinit var session: String
+    lateinit var action: String
 }
 
 @InvokeArg
@@ -214,5 +237,108 @@ class DevicePlugin(private val host: Activity) : Plugin(host) {
             put("name", name)
             put("writable", writable)
         })
+    }
+
+    private val mediaService get() = ComponentName(host, DashedMediaAccess::class.java)
+
+    private fun hasMediaAccess(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            return host.getSystemService(NotificationManager::class.java)
+                .isNotificationListenerAccessGranted(mediaService)
+        }
+        val enabled = Settings.Secure.getString(host.contentResolver, "enabled_notification_listeners")
+        return enabled.orEmpty().split(':').any { ComponentName.unflattenFromString(it) == mediaService }
+    }
+
+    private fun currentSession(): MediaController? {
+        val manager = host.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
+        val sessions = manager.getActiveSessions(mediaService)
+        return sessions.firstOrNull { playing(it) } ?: sessions.firstOrNull()
+    }
+
+    private fun playing(controller: MediaController) =
+        controller.playbackState?.state == PlaybackState.STATE_PLAYING
+
+    private fun sessionId(controller: MediaController) =
+        "${controller.packageName}:${controller.sessionToken.hashCode()}"
+
+    private fun actions(controller: MediaController): List<String> {
+        val flags = controller.playbackState?.actions ?: 0L
+        val toggle = flags and PlaybackState.ACTION_PLAY_PAUSE != 0L
+        return buildList {
+            if (flags and PlaybackState.ACTION_SKIP_TO_PREVIOUS != 0L) add("previous")
+            if (playing(controller)) {
+                if (toggle || flags and PlaybackState.ACTION_PAUSE != 0L) add("pause")
+            } else if (toggle || flags and PlaybackState.ACTION_PLAY != 0L) {
+                add("play")
+            }
+            if (flags and PlaybackState.ACTION_SKIP_TO_NEXT != 0L) add("next")
+        }
+    }
+
+    @Command
+    fun playback(invoke: Invoke) {
+        val accessible = hasMediaAccess()
+        val controller = if (accessible) try { currentSession() } catch (_: SecurityException) { null } else null
+        val metadata = controller?.metadata
+        invoke.resolve(JSObject().apply {
+            put("accessible", accessible)
+            put("session", controller?.let(::sessionId))
+            put("title", metadata?.description?.title?.toString() ?: "")
+            put("artist", metadata?.description?.subtitle?.toString() ?: controller?.packageName.orEmpty())
+            put("playing", controller?.let(::playing) ?: false)
+            put("actions", JSONArray(controller?.let(::actions) ?: emptyList<String>()))
+            artwork(metadata)?.let { put("artwork", it) }
+        })
+    }
+
+    private fun artwork(metadata: MediaMetadata?): String? {
+        val bitmap = metadata?.description?.iconBitmap ?: return null
+        return try {
+            val scale = 144.0 / maxOf(bitmap.width, bitmap.height)
+            val thumbnail = if (scale < 1) Bitmap.createScaledBitmap(bitmap,
+                (bitmap.width * scale).toInt().coerceAtLeast(1),
+                (bitmap.height * scale).toInt().coerceAtLeast(1), true) else bitmap
+            val buffer = ByteArrayOutputStream()
+            if (!thumbnail.compress(Bitmap.CompressFormat.JPEG, 78, buffer)) return null
+            "data:image/jpeg;base64," + Base64.encodeToString(buffer.toByteArray(), Base64.NO_WRAP)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    @Command
+    fun playbackSettings(invoke: Invoke) {
+        host.runOnUiThread {
+            try {
+                host.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                invoke.resolve()
+            } catch (_: Exception) {
+                invoke.reject("Notification access settings are unavailable.")
+            }
+        }
+    }
+
+    @Command
+    fun playbackAction(invoke: Invoke) {
+        val args = invoke.parseArgs(PlaybackArgs::class.java)
+        try {
+            val controller = currentSession()
+            if (controller == null || sessionId(controller) != args.session || args.action !in actions(controller)) {
+                invoke.reject("Active media session changed.")
+                return
+            }
+            with(controller.transportControls) {
+                when (args.action) {
+                    "previous" -> skipToPrevious()
+                    "play" -> play()
+                    "pause" -> pause()
+                    "next" -> skipToNext()
+                }
+            }
+            invoke.resolve()
+        } catch (_: SecurityException) {
+            invoke.reject("Notification access was removed.")
+        }
     }
 }

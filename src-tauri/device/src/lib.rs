@@ -1,4 +1,4 @@
-use dashed_model::{Agenda, Fault, Reply, SystemStats};
+use dashed_model::{Agenda, Fault, Playback, PlaybackAction, Reply, SystemStats};
 use tauri::{
     Manager, Runtime,
     plugin::{Builder, TauriPlugin},
@@ -63,6 +63,48 @@ impl<R: Runtime> Device<R> {
         {
             let _ = (start_ms, end_ms, request);
             Ok(Agenda::default())
+        }
+    }
+
+    pub fn playback(&self) -> Reply<Playback> {
+        #[cfg(target_os = "android")]
+        return self
+            .handle
+            .run_mobile_plugin("playback", ())
+            .map_err(|_| Fault::new("Could not read the current media session."));
+        #[cfg(not(target_os = "android"))]
+        Ok(Playback::default())
+    }
+
+    pub fn playback_settings(&self) -> Reply<()> {
+        #[cfg(target_os = "android")]
+        return self
+            .handle
+            .run_mobile_plugin("playbackSettings", ())
+            .map_err(|_| Fault::new("Could not open notification access settings."));
+        #[cfg(not(target_os = "android"))]
+        Err(Fault::new("System-wide playback is available on Android."))
+    }
+
+    pub fn playback_action(&self, session: String, action: PlaybackAction) -> Reply<()> {
+        #[cfg(target_os = "android")]
+        return self
+            .handle
+            .run_mobile_plugin(
+                "playbackAction",
+                serde_json::json!({
+                    "session": session,
+                    "action": action,
+                }),
+            )
+            .map_err(|_| {
+                Fault::new("The media session changed or no longer supports that action.")
+            });
+
+        #[cfg(not(target_os = "android"))]
+        {
+            let _ = (session, action);
+            Err(Fault::new("System-wide playback is available on Android."))
         }
     }
 

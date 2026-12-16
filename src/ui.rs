@@ -4,6 +4,7 @@ mod clock;
 mod focus;
 mod icons;
 mod image;
+mod playback;
 mod poll;
 mod settings;
 mod stats;
@@ -20,6 +21,7 @@ use focus::FocusTimer;
 use gloo_events::EventListener;
 use gloo_timers::callback::Interval;
 pub(crate) use icons::icon;
+use playback::{NowPlaying, use_playback};
 use serde::Serialize;
 use settings::Settings;
 use stats::DeviceStats;
@@ -177,7 +179,8 @@ fn workspace(props: &WorkspaceProps) -> Html {
     let working = *saving || *adding_image;
     let platform = props.initial.platform;
     let show_stats = platform != Platform::Desktop;
-    let show_media = false;
+    let show_media = platform == Platform::Android;
+    let playback = use_playback(show_media);
     let sync_calendar = prefs.calendar_enabled && network && platform != Platform::Desktop;
     let (agenda_state, calendar_error) = use_agenda(sync_calendar);
 
@@ -333,6 +336,13 @@ fn workspace(props: &WorkspaceProps) -> Html {
         .filter(|rect| rect.image.is_some())
         .count();
     let at_image_limit = images >= MAX_IMAGES;
+    let image_button = if *adding_image {
+        "Adding image…"
+    } else if at_image_limit {
+        "Image limit reached"
+    } else {
+        "Add image"
+    };
     use_scroll_to_new_image(frame.clone(), images, editing);
     let pick_image = {
         let picker = image_picker.clone();
@@ -420,7 +430,7 @@ fn workspace(props: &WorkspaceProps) -> Html {
                     <div class="edit-actions">
                         <input ref={image_picker} type="file" accept="image/*" hidden={true} onchange={add_image} />
                         <button class="button secondary" disabled={working || at_image_limit} onclick={pick_image}>
-                            {icon("plus")}{if *adding_image { "Adding image…" } else if at_image_limit { "Image limit reached" } else { "Add image" }}
+                            {icon("plus")}{image_button}
                         </button>
                         <button class="button quiet" disabled={working} onclick={reset.clone()}>{"Reset arrangement"}</button>
                     </div>
@@ -433,6 +443,7 @@ fn workspace(props: &WorkspaceProps) -> Html {
             <Board layout={visible_layout} update={move_widget} {editing} {working} {frame} {width} {show_media} {show_stats}>
                 <Panel widget={Widget::Clock}><Clock {now} /></Panel>
                 <Panel widget={Widget::Focus}><FocusTimer /></Panel>
+                <Panel widget={Widget::Media}><NowPlaying playback={(*playback).clone()} settings={settings.clone()} /></Panel>
                 <Panel widget={Widget::Stats}><DeviceStats /></Panel>
                 <Panel widget={Widget::Tasks}><Tasks initial={props.initial.tasks.clone()} /></Panel>
                 <Panel widget={Widget::Note}><Notepad initial={props.initial.note.clone()} /></Panel>
@@ -440,7 +451,7 @@ fn workspace(props: &WorkspaceProps) -> Html {
                     {platform} online={network} error={(*calendar_error).clone()} settings={settings.clone()} /></Panel>
             </Board>
             if *show_settings {
-                <Settings prefs={(*prefs).clone()} data={(*agenda_state).clone()} {platform}
+                <Settings prefs={(*prefs).clone()} data={(*agenda_state).clone()} playback={(*playback).clone()} {platform}
                     {save} {connect} {reset} close={close_settings} online={network} busy={*saving} calendar_error={(*calendar_error).clone()} />
             }
         </div>

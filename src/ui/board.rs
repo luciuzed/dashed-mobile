@@ -138,7 +138,7 @@ pub(super) fn board(props: &Props) -> Html {
         use_effect_with(
             (props.editing, props.working, board_width),
             move |&(editing, working, _)| {
-                if !editing || *working {
+                if !editing || working {
                     gesture.borrow_mut().take();
                 }
                 let interval = (editing && !working).then(|| {

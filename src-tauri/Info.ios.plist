@@ -2,6 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>CFBundleDisplayName</key>
+    <string>Dashed</string>
     <key>NSCalendarsFullAccessUsageDescription</key>
     <string>Dashed reads your selected device calendars to show upcoming events. It does not edit them.</string>
 </dict>

@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">"Dashed Mobile"</string>
-    <string name="main_activity_title">"Dashed Mobile"</string>
+    <string name="app_name">Dashed</string>
+    <string name="main_activity_title">Dashed</string>
 </resources>

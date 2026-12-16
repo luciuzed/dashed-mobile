@@ -6,7 +6,13 @@
 
 <p align="center">
   <a href="../../releases/latest"><img src="https://img.shields.io/badge/Download-Android_APK-0078D4?style=flat-square&amp;logo=github&amp;logoColor=white" alt="Download the Android APK"></a>
+  <a href="https://github.com/luciuzed/dashed"><img src="https://img.shields.io/badge/Desktop-Windows-0078D4?style=flat-square&amp;logo=github&amp;logoColor=white" alt="Dashed desktop for Windows on GitHub"></a>
   <a href="#development-and-publishing"><img src="https://img.shields.io/badge/Build-From_source-386BED?style=flat-square" alt="Build Dashed Mobile from source"></a>
+</p>
+
+<p align="center">
+  <img src="docs/images/screenshot1.png" width="280" alt="Dashed dashboard with the clock, focus timer, playback controls, and system stats">
+  <img src="docs/images/screenshot2.png" width="280" alt="Dashed notepad and calendar with upcoming events">
 </p>
 
 ## About Dashed Mobile
@@ -17,7 +23,7 @@ Tasks, the active notepad draft, photo copies, layout, and appearance stay on yo
 
 ## Install on Android
 
-Download `Dashed-Mobile-arm64-release.apk` from [GitHub Releases](../../releases), open it on your phone, and follow the installation prompts. The APK targets 64-bit ARM devices running Android 7.0 or later. For iOS 17 and later, see the source build instructions below.
+Download `Dashed_v1.0.1_arm64.apk` from [GitHub Releases](../../releases), open it on your phone, and follow the installation prompts. The APK targets 64-bit ARM devices running Android 7.0 or later. For iOS 17 and later, see the source build instructions below.
 
 <details open>
 <summary><strong>Arrange widgets and add images</strong></summary>
@@ -94,9 +100,7 @@ trunk build --release --locked
 </details>
 
 <details>
-<summary><strong>Build and publish an Android release</strong></summary>
-
-After pushing to GitHub, follow the [Android release guide](guide.md) to set up signing, run the workflow, and publish the APK.
+<summary><strong>Build a debug APK</strong></summary>
 
 For local testing, run `cargo tauri android build --apk --debug --target aarch64 --split-per-abi`. The debug APK is written to `src-tauri/gen/android/app/build/outputs/apk/arm64/debug`. Use `--target x86_64` for an x86 emulator.
 

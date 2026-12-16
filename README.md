@@ -68,3 +68,7 @@ While online, open **Settings** and use **Connect** under Google Calendar. Pick 
 ## Now Playing
 
 On Android, choose **Settings**, then **Manage access** to allow notification access. Start playback in a media app. Dashed enables the controls supported by that session.
+
+## Android packaging
+
+Configure KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS and KEY_PASSWORD as repository Actions secrets. Each push to main publishes the signed ARM64 APK under Releases, starting at v1.0.0. Run the workflow manually to download a test build without publishing it.

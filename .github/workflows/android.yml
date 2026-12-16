@@ -1,0 +1,140 @@
+name: Android Release APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Choose the next version only after the preceding push has published its tag.
+concurrency:
+  group: android-release
+  queue: max
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and sign the ARM64 APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+
+    env:
+      ANDROID_NDK_VERSION: '28.2.13676358'
+      ANDROID_BUILD_TOOLS: '36.0.0'
+
+    steps:
+      - name: Check release signing secrets
+        env:
+          SIGNING_CONFIGURED: >-
+            ${{ (secrets.KEYSTORE_BASE64 || secrets.ANDROID_KEYSTORE_BASE64) != ''
+                && (secrets.KEYSTORE_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD) != ''
+                && (secrets.KEY_ALIAS || secrets.ANDROID_KEY_ALIAS) != ''
+                && (secrets.KEY_PASSWORD || secrets.ANDROID_KEY_PASSWORD) != '' }}
+        run: |
+          if [[ "$SIGNING_CONFIGURED" != true ]]; then
+            echo "::error::Add KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD under repository Actions secrets."
+            exit 1
+          fi
+
+      - name: Check out the source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Choose the next Android version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate "repos/$GITHUB_REPOSITORY/tags?per_page=100" \
+            --jq '.[] | [.name, .commit.sha] | @tsv' > "$RUNNER_TEMP/tags.tsv"
+          python3 scripts/android-version.py < "$RUNNER_TEMP/tags.tsv" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up the Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: >-
+            platform-tools
+            platforms;android-36
+            build-tools;${{ env.ANDROID_BUILD_TOOLS }}
+            ndk;${{ env.ANDROID_NDK_VERSION }}
+
+      - name: Set the Android NDK path
+        run: echo "NDK_HOME=$ANDROID_HOME/ndk/$ANDROID_NDK_VERSION" >> "$GITHUB_ENV"
+
+      - name: Install Rust, Trunk, and Tauri CLI
+        run: |
+          rustup update stable
+          rustup default stable
+          rustup target add wasm32-unknown-unknown aarch64-linux-android
+          cargo install trunk --locked
+          cargo install tauri-cli --version '^2' --locked
+
+      - name: Build ARM64 release APK
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          chmod +x src-tauri/gen/android/gradlew
+          cargo tauri android build --apk --target aarch64 --split-per-abi \
+            --config "{\"version\":\"$VERSION\"}"
+
+      - name: Decode the keystore and sign the APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 || secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.KEY_ALIAS || secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || secrets.ANDROID_KEY_PASSWORD }}
+        run: >-
+          bash scripts/sign-android-apk.sh
+          src-tauri/gen/android/app/build/outputs/apk/arm64/release
+          artifacts/Dashed_${{ steps.version.outputs.tag }}_arm64.apk
+          ${{ steps.version.outputs.version }}
+
+      - name: Upload the release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Dashed_${{ steps.version.outputs.tag }}_arm64
+          path: artifacts/Dashed_${{ steps.version.outputs.tag }}_arm64.apk
+          if-no-files-found: error
+          overwrite: true
+
+  release:
+    name: Publish the signed APK
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Dashed_${{ needs.build.outputs.tag }}_arm64
+
+      - name: Create the GitHub release at the pushed commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          apk="Dashed_${TAG}_arm64.apk"
+          test -s "$apk"
+          if [[ "$GITHUB_RUN_ATTEMPT" -gt 1 ]]; then
+            # A failed lookup must stop the retry before it attempts to publish.
+            gh api --paginate "repos/$GH_REPO/releases?per_page=100" \
+              --jq '.[] | select(.draft == false) | .tag_name' > "$RUNNER_TEMP/published-tags"
+            if grep -Fxq "$TAG" "$RUNNER_TEMP/published-tags"; then
+              echo "Release $TAG is already published."
+              exit 0
+            fi
+          fi
+          gh release create "$TAG" "$apk" --target "$GITHUB_SHA" \
+            --title "$TAG" --generate-notes --latest

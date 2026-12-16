@@ -1,22 +1,64 @@
-# Dashed Mobile
+<h1 align="center">
+  <img src="docs/images/wordmark-dark.svg" width="175" alt="Dashed Mobile">
+</h1>
 
-Dashed is a local daily dashboard for Android and iOS. The dashboard UI is Rust compiled to WebAssembly with Yew. Tauri runs the Rust application core and opens the system file pickers. Small Kotlin and Swift adapters read device calendars, handle Android playback, and hand iOS exports to Files. The project uses no Node dependencies.
+<p align="center"><em>A personal Android and iOS dashboard for your day.</em></p>
 
-The dashboard uses the desktop palette, typography, and widget controls. Widgets stack on phones and use two or three columns when there is room. Tap **Edit layout** to move or resize widgets, or use **Add image** to place a photo. Resizing a photo fills its frame, and the remove control appears while editing. Select **Done** to save or **Cancel** to discard your edits.
+<p align="center">
+  <a href="../../releases/latest"><img src="https://img.shields.io/badge/Download-Android_APK-0078D4?style=flat-square&amp;logo=github&amp;logoColor=white" alt="Download the Android APK"></a>
+  <a href="#development-and-publishing"><img src="https://img.shields.io/badge/Build-From_source-386BED?style=flat-square" alt="Build Dashed Mobile from source"></a>
+</p>
 
-- **Clock** shows the device’s local time and date.
-- **Focus timer** offers 5, 15, 25, 45, and 60-minute sessions with pause, resume, and reset. It keeps time when the app is in the background.
-- **Tasks** can be created, renamed, completed, reopened, and deleted. Completed tasks appear in a collapsible group.
-- **Notepad** saves a local draft and opens or exports plain-text files through the system picker. Android can update a linked writable document. If it has changed or moved, Save As writes a separate copy. iOS exports through Files. The editor preserves UTF-8 or BOM-marked UTF-16 and original line endings, up to 2 MiB of decoded text.
-- **Calendar** shows a navigable month grid with today highlighted, including offline and without an account. When device calendar access is enabled and the app is online, selected calendars add read-only events for the next 14 days, including events from Google accounts synced to the device.
-- **Now Playing** uses Android notification access to show and control the active media session. Dashed does not read notification contents.
-- **System stats** shows memory use on both mobile platforms, alongside CPU activity on iOS or Dashed’s CPU activity on Android.
+## About Dashed Mobile
 
-Tasks, the draft, layout, photo copies, and settings are stored in a device-local SQLite database. Dashed Mobile has its own app data and does not sync task or note content with desktop installations.
+Dashed brings a clock, tasks, a notepad, a focus timer, a calendar, and system stats into one dashboard. On Android, Now Playing shows and controls the active media session after you grant notification access. Choose Light, Dark, or System appearance and arrange widgets on a dashboard that stacks on phones and uses multiple columns on wider screens.
 
-## Run from source
+Tasks, the active notepad draft, photo copies, layout, and appearance stay on your device. The month view works offline. When online, connect device calendars in Settings to see a read-only agenda for the next 14 days, including events from synced Google calendars.
 
-Install current stable Rust, Trunk and Tauri CLI 2.
+## Install on Android
+
+Download `Dashed-Mobile-arm64-release.apk` from [GitHub Releases](../../releases), open it on your phone, and follow the installation prompts. The APK targets 64-bit ARM devices running Android 7.0 or later. For iOS 17 and later, see the source build instructions below.
+
+<details open>
+<summary><strong>Arrange widgets and add images</strong></summary>
+
+1. Tap **Edit layout** beside the appearance control. Drag a move handle to reposition a widget, or pull a border or corner to resize it.
+2. Tap **Add image** and choose a photo. Dashed fits the photo into a widget-sized frame. Resize the frame to crop the photo to fill it.
+3. Tap **Done** to save the arrangement and photo copies on your device, or **Cancel** to discard the edits.
+
+</details>
+
+<details>
+<summary><strong>Save notes to a file</strong></summary>
+
+The Notepad keeps a local draft as you type. Use **Open** to read a plain-text file, or **Save** or **Save as** to write it. Android can update a writable linked document, and iOS exports through Files. The editor preserves UTF-8, BOM-marked UTF-16, and line endings for documents up to 2 MiB of decoded text.
+
+</details>
+
+## Built With
+
+### Frontend
+
+Dashed Mobile uses Yew for its Rust interface. Trunk bundles it as WebAssembly for the device webview.
+
+![Yew](https://img.shields.io/badge/Yew-006D5B?style=for-the-badge)
+![WebAssembly](https://img.shields.io/badge/WebAssembly-654FF0?style=for-the-badge&logo=webassembly&logoColor=white)
+![Trunk](https://img.shields.io/badge/Trunk-386BED?style=for-the-badge)
+
+### Mobile
+
+Rust and Tauri run the dashboard and store its data in SQLite. Kotlin and Swift connect the app to Android and iOS features.
+
+![Rust](https://img.shields.io/badge/Rust-202020?style=for-the-badge&logo=rust&logoColor=white)
+![Tauri](https://img.shields.io/badge/Tauri-24C8DB?style=for-the-badge&logo=tauri&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white)
+
+## Development and publishing
+
+<details>
+<summary><strong>Run locally and test</strong></summary>
+
+Install stable Rust, Trunk, and Tauri CLI 2.
 
 ```sh
 rustup target add wasm32-unknown-unknown
@@ -24,38 +66,14 @@ cargo install trunk --locked
 cargo install tauri-cli --version "^2" --locked
 ```
 
-### Android
-
-To build a signed APK on GitHub, add these repository secrets under **Settings → Secrets and variables → Actions**.
-
-| Secret | Value |
-| --- | --- |
-| `ANDROID_KEYSTORE_BASE64` | Base64 encoding of your Android release keystore |
-| `ANDROID_KEYSTORE_PASSWORD` | Keystore password |
-| `ANDROID_KEY_ALIAS` | Alias of the signing key in the keystore |
-| `ANDROID_KEY_PASSWORD` | Signing key password |
-
-Use the same release key for every app update. If this is the first release, generate a keystore with the JDK's `keytool` and keep a backup outside the repository. For a PKCS12 keystore generated with the command below, use the keystore password for both password secrets. [Android app signing](https://developer.android.com/studio/publish/app-signing)
-
-```sh
-keytool -genkeypair -keystore dashed-release.keystore -storetype PKCS12 -alias dashed -keyalg RSA -keysize 2048 -validity 10000
-```
-
-Open **Actions → Android Release APK → Run workflow**. When the run succeeds, download **Dashed-Mobile-arm64-release** from its **Artifacts** section.
-
-Install JDK 17, Android SDK Platform 36, Android SDK Build-Tools 36, and NDK r28 or newer. Set `JAVA_HOME`, `ANDROID_HOME`, and `NDK_HOME` for your installation, then connect a device or start an emulator. [Tauri Android prerequisites](https://v2.tauri.app/start/prerequisites/#android)
+For Android, install JDK 17, Android SDK Platform 36, Android SDK Build-Tools 36, and NDK r28 or later. Set `JAVA_HOME`, `ANDROID_HOME`, and `NDK_HOME`, then connect a device or start an emulator. [Tauri Android prerequisites](https://v2.tauri.app/start/prerequisites/#android)
 
 ```sh
 rustup target add aarch64-linux-android x86_64-linux-android
 cargo tauri android dev
-cargo tauri android build --apk --debug --target aarch64 --split-per-abi
 ```
 
-The last command creates a debug APK for 64-bit ARM phones under `src-tauri/gen/android/app/build/outputs/apk/arm64/debug`. Replace `--target aarch64` with `--target x86_64` for an x86 emulator.
-
-### iOS 17+
-
-Use a Mac with Xcode and the iOS simulator runtime. Install the Rust target that matches your simulator architecture. For physical devices, use `aarch64-apple-ios` and configure the development team in Xcode or with `APPLE_DEVELOPMENT_TEAM`. [Tauri iOS prerequisites](https://v2.tauri.app/start/prerequisites/#ios)
+For iOS 17 and later, use a Mac with Xcode and an iOS simulator runtime. The commands below target Apple Silicon simulators. For a physical device, add the `aarch64-apple-ios` target and configure the development team in Xcode or through `APPLE_DEVELOPMENT_TEAM`. [Tauri iOS prerequisites](https://v2.tauri.app/start/prerequisites/#ios)
 
 ```sh
 rustup target add aarch64-apple-ios-sim
@@ -63,15 +81,7 @@ cargo tauri ios init
 cargo tauri ios dev
 ```
 
-### Windows preview
-
-Use the Windows Tauri prerequisites, then run the app with the same Rust UI and SQLite storage. Device calendars, playback, and system stats are exercised on their respective phone platforms. [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/#windows)
-
-```powershell
-cargo tauri dev
-```
-
-## Verification
+On Windows, run `cargo tauri dev` to preview the dashboard. Test device calendar access, playback, and system stats on their supported mobile platforms. [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/#windows)
 
 ```sh
 cargo fmt --all -- --check
@@ -81,3 +91,15 @@ cargo clippy --target wasm32-unknown-unknown --locked -- -D warnings
 trunk build --release --locked
 ```
 
+</details>
+
+<details>
+<summary><strong>Build and publish an Android release</strong></summary>
+
+After pushing to GitHub, follow the [Android release guide](guide.md) to set up signing, run the workflow, and publish the APK.
+
+For local testing, run `cargo tauri android build --apk --debug --target aarch64 --split-per-abi`. The debug APK is written to `src-tauri/gen/android/app/build/outputs/apk/arm64/debug`. Use `--target x86_64` for an x86 emulator.
+
+</details>
+
+Dashed bundles Geist, JetBrains Mono, and Lucide icons under their respective licenses. [Third-party notices](assets/third-party-notices.txt)

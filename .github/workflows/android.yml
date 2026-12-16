@@ -19,13 +19,13 @@ jobs:
       - name: Check release signing secrets
         env:
           SIGNING_CONFIGURED: >-
-            ${{ secrets.ANDROID_KEYSTORE_BASE64 != ''
-                && secrets.ANDROID_KEYSTORE_PASSWORD != ''
-                && secrets.ANDROID_KEY_ALIAS != ''
-                && secrets.ANDROID_KEY_PASSWORD != '' }}
+            ${{ (secrets.KEYSTORE_BASE64 || secrets.ANDROID_KEYSTORE_BASE64) != ''
+                && (secrets.KEYSTORE_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD) != ''
+                && (secrets.KEY_ALIAS || secrets.ANDROID_KEY_ALIAS) != ''
+                && (secrets.KEY_PASSWORD || secrets.ANDROID_KEY_PASSWORD) != '' }}
         run: |
           if [[ "$SIGNING_CONFIGURED" != true ]]; then
-            echo "::error::Add the Android signing secrets listed in README.md."
+            echo "::error::Add KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, and KEY_PASSWORD under repository Actions secrets."
             exit 1
           fi
 
@@ -58,12 +58,12 @@ jobs:
           chmod +x src-tauri/gen/android/gradlew
           cargo tauri android build --apk --target aarch64 --split-per-abi
 
-      - name: Sign and verify the APK
+      - name: Decode the keystore and sign the APK
         env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 || secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.KEY_ALIAS || secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD || secrets.ANDROID_KEY_PASSWORD }}
         run: >-
           bash scripts/sign-android-apk.sh
           src-tauri/gen/android/app/build/outputs/apk/arm64/release

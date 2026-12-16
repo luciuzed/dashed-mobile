@@ -1,13 +1,22 @@
 import Darwin
+import EventKit
 import Foundation
 import Tauri
 import UIKit
+
+private struct AgendaArgs: Decodable {
+    let startMs: Int64
+    let endMs: Int64
+    let request: Bool
+}
 
 private struct ExportArgs: Decodable {
     let path: String
 }
 
 final class DevicePlugin: Plugin, UIDocumentPickerDelegate {
+    private let eventStore = EKEventStore()
+    private let calendarQueue = DispatchQueue(label: "app.stilldashboard.calendar")
     private let statsQueue = DispatchQueue(label: "app.stilldashboard.stats")
     private var cpuSample: (busy: UInt64, total: UInt64)?
     private var exportRequest: Invoke?
@@ -49,6 +58,62 @@ final class DevicePlugin: Plugin, UIDocumentPickerDelegate {
                 self.cpuSample = (busy, total)
             }
             invoke.resolve(result)
+        }
+    }
+
+    @objc func agenda(_ invoke: Invoke) throws {
+        let args = try invoke.parseArgs(AgendaArgs.self)
+        if EKEventStore.authorizationStatus(for: .event) == .fullAccess {
+            readAgenda(args, invoke)
+        } else if args.request {
+            eventStore.requestFullAccessToEvents { granted, _ in
+                if granted {
+                    self.readAgenda(args, invoke)
+                } else {
+                    self.resolveEmpty(invoke)
+                }
+            }
+        } else {
+            resolveEmpty(invoke)
+        }
+    }
+
+    private func resolveEmpty(_ invoke: Invoke) {
+        invoke.resolve(["accessible": false, "sources": [[String: String]](), "events": [[String: String]]()])
+    }
+
+    private func readAgenda(_ args: AgendaArgs, _ invoke: Invoke) {
+        calendarQueue.async {
+            let start = Date(timeIntervalSince1970: Double(args.startMs) / 1000)
+            let end = Date(timeIntervalSince1970: Double(args.endMs) / 1000)
+            let calendars = self.eventStore.calendars(for: .event)
+            let sources = calendars.map { calendar in
+                ["id": calendar.calendarIdentifier, "title": calendar.title, "account": calendar.source.title]
+            }
+            let date = DateFormatter()
+            date.calendar = Calendar(identifier: .gregorian)
+            date.locale = Locale(identifier: "en_US_POSIX")
+            date.timeZone = .autoupdatingCurrent
+            date.dateFormat = "yyyy-MM-dd"
+            let predicate = self.eventStore.predicateForEvents(withStart: start, end: end, calendars: calendars)
+            let events: [[String: Any]] = self.eventStore.events(matching: predicate)
+                .filter { $0.status != .canceled }
+                .map { item in
+                    let startMs = Int64(item.startDate.timeIntervalSince1970 * 1000)
+                    var event: [String: Any] = [
+                        "id": "\(item.eventIdentifier ?? "event"):\(startMs)",
+                        "calendarId": item.calendar.calendarIdentifier,
+                        "title": item.title ?? "Untitled event",
+                        "startMs": startMs,
+                        "endMs": Int64(item.endDate.timeIntervalSince1970 * 1000)
+                    ]
+                    if item.isAllDay {
+                        event["allDayStart"] = date.string(from: item.startDate)
+                        event["allDayEnd"] = date.string(from: item.endDate)
+                    }
+                    return event
+                }
+            invoke.resolve(["accessible": true, "sources": sources, "events": events])
         }
     }
 

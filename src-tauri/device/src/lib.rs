@@ -1,4 +1,4 @@
-use dashed_model::{Fault, Reply, SystemStats};
+use dashed_model::{Agenda, Fault, Reply, SystemStats};
 use tauri::{
     Manager, Runtime,
     plugin::{Builder, TauriPlugin},
@@ -47,6 +47,23 @@ impl<R: Runtime> Device<R> {
         Err(Fault::new(
             "Device statistics are available on Android and iOS.",
         ))
+    }
+
+    pub fn agenda(&self, start_ms: i64, end_ms: i64, request: bool) -> Reply<Agenda> {
+        #[cfg(mobile)]
+        return self
+            .handle
+            .run_mobile_plugin(
+                "agenda",
+                serde_json::json!({ "startMs": start_ms, "endMs": end_ms, "request": request }),
+            )
+            .map_err(|_| Fault::new("Could not read calendars from this device."));
+
+        #[cfg(not(mobile))]
+        {
+            let _ = (start_ms, end_ms, request);
+            Ok(Agenda::default())
+        }
     }
 
     #[cfg(target_os = "android")]

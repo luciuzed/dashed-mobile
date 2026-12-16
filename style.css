@@ -65,7 +65,7 @@
   --clock-muted: #4d4d45;
 }
 
-html, body { margin: 0; width: 100%; height: 100%; }
+html, body, #app { margin: 0; width: 100%; height: 100%; }
 body { overflow: hidden; }
 button, input, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
@@ -181,7 +181,7 @@ a { color: inherit; }
 .task-row { display: flex; align-items: center; min-height: 40px; gap: 7px; border-bottom: 1px solid var(--line); }
 .task-title { overflow-wrap: anywhere; flex: 1; padding-block: 7px; }
 .task-row.is-done .task-title { text-decoration: line-through; color: var(--muted); }
-.task-checkbox { accent-color: var(--strong); width: 16px; height: 16px; flex: none; margin: 0 6px 0 2px; }
+.task-checkbox, .calendar-option input { accent-color: var(--strong); width: 16px; height: 16px; flex: none; margin: 0 6px 0 2px; }
 .task-action { color: var(--muted); width: 25px; height: 29px; }
 .rename-task { display: flex; gap: 5px; flex: 1; min-width: 0; align-items: center; padding-block: 4px; }
 .completed { flex: none; }
@@ -250,6 +250,7 @@ a { color: inherit; }
 .metric-value small { font-size: .6em; margin-inline-start: 1px; color: var(--muted); }
 .metric-label { font-size: 12px; line-height: 16px; font-weight: 600; }
 .metric-detail { min-height: 14px; text-align: center; color: var(--muted); font-size: 11px; line-height: 14px; }
+
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
 .calendar-body { flex: 1; min-height: 0; overflow: auto; padding: 8px 12px 12px; }
@@ -264,6 +265,21 @@ a { color: inherit; }
   position: relative; display: inline-grid; place-items: center; width: 27px; height: 24px; border-radius: 6px;
 }
 .calendar-month time[aria-current="date"] { background: var(--fill); box-shadow: inset 0 0 0 1px var(--panel-line); font-weight: 700; }
+.calendar-event-dot {
+  position: absolute; bottom: 1px; left: calc(50% - 1.5px); width: 3px; height: 3px;
+  border-radius: 50%; background: currentColor;
+}
+.agenda-list { display: grid; gap: 12px; border-top: 1px solid var(--line); padding-top: 10px; margin-top: 10px; }
+.agenda-range { color: var(--muted); font-size: 12px; }
+.agenda-group h4 { font-size: 12px; border-bottom: 1px solid var(--line); padding-bottom: 6px; margin: 0 0 9px; }
+.agenda-event { padding-block: 4px; display: grid; grid-template-columns: minmax(48px, max-content) 1fr; gap: 9px; }
+.agenda-event time { color: var(--muted); font-size: 11px; white-space: nowrap; padding-top: 3px; }
+.agenda-event div { overflow-wrap: anywhere; min-width: 0; }
+.agenda-event strong { font-weight: 650; font-size: 13px; }
+.agenda-event span { display: block; color: var(--muted); font-size: 11px; margin-top: 4px; }
+.calendar-sync:not(:empty) { display: grid; justify-items: start; gap: 6px; margin-top: 10px; }
+.calendar-sync p { color: var(--muted); font-size: 12px; margin: 0; overflow-wrap: anywhere; }
+
 .is-editing .widget { border-color: var(--focus); }
 .is-editing .widget-header { padding-right: 10px; }
 .is-editing .drag-handle { cursor: grab; touch-action: none; }
@@ -296,9 +312,15 @@ a { color: inherit; }
 .dialog-title h2 { font-size: 20px; margin: 0; font-weight: 660; letter-spacing: -.035em; }
 .settings-body { padding: 0 20px 9px; }
 .settings-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 0; }
-.settings-row + .settings-row { border-top: 1px solid var(--line); }
+.settings-row + .settings-row, .calendar-settings { border-top: 1px solid var(--line); }
+.calendar-settings + .settings-row { border-top: 1px solid var(--line); }
 .settings h3 { margin: 0 0 3px; font-size: 13px; font-weight: 700; }
 .settings p { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.55; }
+.settings-actions { display: flex; gap: 6px; flex-wrap: wrap; margin: 0 0 14px; }
+.calendar-options { margin: 0 0 13px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px 9px; }
+.calendar-options legend { font-size: 12px; color: var(--muted); padding: 0 3px; }
+.calendar-option { display: flex; align-items: center; gap: 5px; padding-block: 6px; font-size: 12px; overflow-wrap: anywhere; }
+.calendar-option small { margin-left: 5px; color: var(--muted); }
 .segmented { display: flex; background: var(--fill); border-radius: 8px; padding: 3px; gap: 2px; }
 .segmented .button { font-size: 12px; min-height: 28px; padding: 4px 7px; border-radius: 6px; }
 .segmented .button[aria-pressed="true"] { background: var(--surface); border-color: var(--panel-line); }
@@ -320,7 +342,7 @@ a { color: inherit; }
   *, *::before, *::after { transition-duration: 0s !important; }
 }
 
-/* Keep controls clear of the camera and home indicator. */
+/* Keep the desktop board and controls within the phone's safe area. */
 .shell {
   height: 100dvh;
   padding-top: env(safe-area-inset-top, 0px);
@@ -341,7 +363,7 @@ button { touch-action: manipulation; }
     .image-actions { right: 7px; }
     .image-actions .icon-button { width: 32px; }
   }
-  .task-checkbox { width: 20px; height: 20px; }
+  .task-checkbox, .calendar-option input { width: 20px; height: 20px; }
   .task-action { width: 37px; height: 40px; }
   .note-controls .button { min-height: 38px; }
   .rename-task input, .task-input input, .notes-body textarea { font-size: 16px; }

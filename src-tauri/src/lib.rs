@@ -2,7 +2,7 @@ mod document;
 mod store;
 
 use dashed_model::{
-    Dashboard, DocumentAction, Fault, Note, Platform, Preferences, Reply, SystemStats, Task,
+    Agenda, Dashboard, DocumentAction, Fault, Note, Platform, Preferences, Reply, SystemStats, Task,
 };
 use store::Store;
 use tauri::{AppHandle, Manager};
@@ -66,6 +66,15 @@ async fn document_action(
 }
 
 #[tauri::command]
+async fn device_agenda(app: AppHandle, start_ms: i64, end_ms: i64, request: bool) -> Reply<Agenda> {
+    if !matches!(end_ms.checked_sub(start_ms), Some(days) if (1..=16 * 86_400_000).contains(&days))
+    {
+        return Err(Fault::new("Choose a valid agenda date range."));
+    }
+    work(move || app.state::<Device>().agenda(start_ms, end_ms, request)).await
+}
+
+#[tauri::command]
 async fn system_stats(app: AppHandle) -> Reply<SystemStats> {
     work(move || app.state::<Device>().system_stats()).await
 }
@@ -91,6 +100,7 @@ pub fn run() {
             preferences,
             save_draft,
             document_action,
+            device_agenda,
             system_stats,
         ])
         .run(tauri::generate_context!())

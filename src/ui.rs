@@ -12,7 +12,7 @@ mod tasks;
 use crate::note::Notepad;
 use crate::{api, layout};
 use board::{Board, Panel, use_board_width};
-use calendar::AgendaView;
+use calendar::{AgendaView, fetch_agenda, use_agenda};
 use chrono::{DateTime, Local, Timelike};
 use clock::Clock;
 use dashed_model::{Dashboard, MAX_IMAGES, Platform, Preferences, Theme, Widget, WidgetRect};
@@ -178,7 +178,11 @@ fn workspace(props: &WorkspaceProps) -> Html {
     let platform = props.initial.platform;
     let show_stats = platform != Platform::Desktop;
     let show_media = false;
+    let sync_calendar = prefs.calendar_enabled && network && platform != Platform::Desktop;
+    let (agenda_state, calendar_error) = use_agenda(sync_calendar);
+
     let save = {
+        let pending = pending.clone();
         let layout_edit = layout_edit.clone();
         let (prefs, saving, feedback) = (prefs.clone(), saving.clone(), feedback.clone());
         Callback::from(move |next: Preferences| {
@@ -208,6 +212,47 @@ fn workspace(props: &WorkspaceProps) -> Html {
             });
         })
     };
+    let connect = {
+        let (prefs, save, agenda_state, calendar_error, saving, pending) = (
+            prefs.clone(),
+            save.clone(),
+            agenda_state.clone(),
+            calendar_error.clone(),
+            saving.clone(),
+            pending.clone(),
+        );
+        Callback::from(move |_| {
+            if pending.replace(true) {
+                return;
+            }
+            saving.set(true);
+            let mut next = (*prefs).clone();
+            let (save, agenda_state, calendar_error, saving, pending) = (
+                save.clone(),
+                agenda_state.clone(),
+                calendar_error.clone(),
+                saving.clone(),
+                pending.clone(),
+            );
+            spawn_local(async move {
+                let result = fetch_agenda(true).await;
+                *pending.borrow_mut() = false;
+                saving.set(false);
+                match result {
+                    Ok(data) if data.accessible => {
+                        next.calendar_enabled = true;
+                        agenda_state.set(data);
+                        calendar_error.set(String::new());
+                        save.emit(next);
+                    }
+                    Ok(_) => calendar_error
+                        .set("Allow Dashed to read calendars in your device settings.".into()),
+                    Err(fault) => calendar_error.set(fault.message),
+                }
+            });
+        })
+    };
+
     let settings = {
         let state = show_settings.clone();
         Callback::from(move |_| state.set(true))
@@ -391,10 +436,12 @@ fn workspace(props: &WorkspaceProps) -> Html {
                 <Panel widget={Widget::Stats}><DeviceStats /></Panel>
                 <Panel widget={Widget::Tasks}><Tasks initial={props.initial.tasks.clone()} /></Panel>
                 <Panel widget={Widget::Note}><Notepad initial={props.initial.note.clone()} /></Panel>
-                <Panel widget={Widget::Calendar}><AgendaView {now} /></Panel>
+                <Panel widget={Widget::Calendar}><AgendaView {now} data={(*agenda_state).clone()} prefs={(*prefs).clone()}
+                    {platform} online={network} error={(*calendar_error).clone()} settings={settings.clone()} /></Panel>
             </Board>
             if *show_settings {
-                <Settings prefs={(*prefs).clone()} {save} {reset} close={close_settings} busy={*saving} />
+                <Settings prefs={(*prefs).clone()} data={(*agenda_state).clone()} {platform}
+                    {save} {connect} {reset} close={close_settings} online={network} busy={*saving} calendar_error={(*calendar_error).clone()} />
             }
         </div>
     }

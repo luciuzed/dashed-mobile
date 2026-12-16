@@ -221,3 +221,29 @@ pub struct Dashboard {
     pub preferences: Preferences,
     pub platform: Platform,
 }
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+pub struct CalendarSource {
+    pub id: String,
+    pub title: String,
+    pub account: String,
+}
+
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgendaEvent {
+    pub id: String,
+    pub calendar_id: String,
+    pub title: String,
+    pub start_ms: i64,
+    pub end_ms: i64,
+    pub all_day_start: Option<String>,
+    pub all_day_end: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+pub struct Agenda {
+    pub accessible: bool,
+    pub sources: Vec<CalendarSource>,
+    pub events: Vec<AgendaEvent>,
+}

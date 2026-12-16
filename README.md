@@ -60,3 +60,7 @@ cargo tauri ios dev
 Use **Open** to read plain text. Use **Save** to update a writable document or **Save As** for a copy. On iOS choose a destination in Files. If the original changes elsewhere, use **Save As** to keep both versions.
 
 On mobile, **System Stats** refreshes every three seconds. Android reports CPU use by Dashed. iOS reports device CPU use. Both show memory use.
+
+## Agenda
+
+While online, open **Settings** and use **Connect** under Google Calendar. Pick calendars for the next 14 days. Events are read-only. Going offline clears the agenda until the device reconnects. The month grid stays available.
